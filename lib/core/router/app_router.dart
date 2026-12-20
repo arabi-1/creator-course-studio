@@ -10,6 +10,8 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/suspended_screen.dart';
+import '../../features/courses/presentation/course_builder_screen.dart';
+import '../../features/courses/presentation/course_player_screen.dart';
 import '../../features/dashboard/presentation/creator_dashboard_placeholder_screen.dart';
 import '../../features/dashboard/presentation/student_dashboard_placeholder_screen.dart';
 import '../constants/app_constants.dart';
@@ -105,10 +107,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.creatorDashboard,
         builder: (context, state) => const CreatorDashboardPlaceholderScreen(),
+        routes: [
+          GoRoute(
+            path: 'course/:courseId',
+            builder: (context, state) => CourseBuilderScreen(
+              courseId: state.pathParameters['courseId']!,
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.studentDashboard,
         builder: (context, state) => const StudentDashboardPlaceholderScreen(),
+        routes: [
+          GoRoute(
+            path: 'course/:courseId',
+            builder: (context, state) => CoursePlayerScreen(
+              courseId: state.pathParameters['courseId']!,
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.adminDashboard,
