@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/presentation/admin_dashboard_placeholder_screen.dart';
+import '../../features/agents/presentation/ai_tutor_screen.dart';
+import '../../features/agents/presentation/approval_inbox_screen.dart';
+import '../../features/agents/presentation/quiz_taker_screen.dart';
+import '../../features/ai_studio/presentation/ai_studio_screen.dart';
 import '../../features/auth/domain/user_profile.dart';
 import '../../features/auth/domain/user_role.dart';
 import '../../features/auth/presentation/auth_providers.dart';
@@ -13,6 +17,7 @@ import '../../features/auth/presentation/suspended_screen.dart';
 import '../../features/courses/presentation/course_builder_screen.dart';
 import '../../features/courses/presentation/course_player_screen.dart';
 import '../../features/dashboard/presentation/creator_dashboard_placeholder_screen.dart';
+import '../../features/dashboard/presentation/notifications_screen.dart';
 import '../../features/dashboard/presentation/student_dashboard_placeholder_screen.dart';
 import '../constants/app_constants.dart';
 
@@ -114,6 +119,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               courseId: state.pathParameters['courseId']!,
             ),
           ),
+          GoRoute(
+            path: 'ai-studio',
+            builder: (context, state) => const AiStudioScreen(),
+          ),
+          GoRoute(
+            path: 'inbox',
+            builder: (context, state) => const ApprovalInboxScreen(),
+          ),
+          GoRoute(
+            path: 'notifications',
+            builder: (context, state) => const NotificationsScreen(),
+          ),
         ],
       ),
       GoRoute(
@@ -125,6 +142,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => CoursePlayerScreen(
               courseId: state.pathParameters['courseId']!,
             ),
+            routes: [
+              GoRoute(
+                path: 'tutor',
+                builder: (context, state) => AiTutorScreen(
+                  courseId: state.pathParameters['courseId']!,
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'lesson/:lessonId/quiz',
+            builder: (context, state) => QuizTakerScreen(
+              lessonId: state.pathParameters['lessonId']!,
+            ),
+          ),
+          GoRoute(
+            path: 'notifications',
+            builder: (context, state) => const NotificationsScreen(),
           ),
         ],
       ),
