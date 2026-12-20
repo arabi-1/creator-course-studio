@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../courses/presentation/courses_providers.dart';
 import '../../courses/presentation/student_learning_body.dart';
 import '../../courses/presentation/widgets/enroll_by_code_dialog.dart';
+import 'dashboard_providers.dart';
+import 'widgets/notifications_bell_button.dart';
 
 /// Student Dashboard housing "My Learning", invite-code enrollment, and progress.
 class StudentDashboardPlaceholderScreen extends ConsumerWidget {
@@ -17,6 +20,9 @@ class StudentDashboardPlaceholderScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('My Learning'),
         actions: [
+          const NotificationsBellButton(
+            notificationsRoute: '${AppRoutes.studentDashboard}/notifications',
+          ),
           IconButton(
             tooltip: 'Refresh courses',
             onPressed: () async {
@@ -24,6 +30,7 @@ class StudentDashboardPlaceholderScreen extends ConsumerWidget {
                 await Future.wait([
                   ref.read(authControllerProvider.notifier).refreshProfile(),
                   ref.read(studentEnrolledCoursesProvider.notifier).refresh(),
+                  ref.read(notificationsProvider.notifier).refresh(),
                 ]);
               } catch (error) {
                 if (!context.mounted) return;
