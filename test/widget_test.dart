@@ -1,30 +1,141 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:creator_course_studio/core/constants/app_constants.dart';
+import 'package:creator_course_studio/features/auth/domain/auth_repository.dart';
+import 'package:creator_course_studio/features/auth/domain/user_profile.dart';
+import 'package:creator_course_studio/features/auth/domain/user_role.dart';
+import 'package:creator_course_studio/features/auth/presentation/auth_providers.dart';
+import 'package:creator_course_studio/main.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:creator_course_studio/main.dart';
+class _FakeAuthRepository implements AuthRepository {
+  _FakeAuthRepository([this._profile]);
+
+  UserProfile? _profile;
+
+  @override
+  Stream<String?> authStateChanges() => const Stream<String?>.empty();
+
+  @override
+  String? get currentUserId => _profile?.id;
+
+  @override
+  Future<UserProfile?> getCurrentProfile() async => _profile;
+
+  @override
+  Future<UserProfile> signIn({
+    required String email,
+    required String password,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<UserProfile> signUp({
+    required String fullName,
+    required String email,
+    required String password,
+    required UserRole role,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> signOut() async {
+    _profile = null;
+  }
+}
+
+UserProfile _sampleProfile(UserRole role) {
+  return UserProfile(
+    id: 'user-${role.value}',
+    fullName: 'Test ${role.label}',
+    email: '${role.value}@creatorstudio.pk',
+    role: role,
+    plan: SubscriptionPlan.free,
+    aiGenerationsUsed: 0,
+    tutorQuestionsUsed: 0,
+    isSuspended: false,
+    createdAt: DateTime(2026, 1, 1),
+  );
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+      'Unauthenticated user redirects to Login and can navigate to Sign Up',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(_FakeAuthRepository()),
+        ],
+        child: const CreatorCourseStudioApp(),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.text('Creator'), findsOneWidget);
+    expect(find.text('Student'), findsOneWidget);
+  });
+
+  testWidgets('Authenticated Creator redirects to Creator Studio dashboard',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            _FakeAuthRepository(_sampleProfile(UserRole.creator)),
+          ),
+        ],
+        child: const CreatorCourseStudioApp(),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('Creator Studio'), findsOneWidget);
+    expect(find.text('Assalam-o-Alaikum, Test Creator'), findsOneWidget);
+  });
+
+  testWidgets('Authenticated Student redirects to My Learning dashboard',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            _FakeAuthRepository(_sampleProfile(UserRole.student)),
+          ),
+        ],
+        child: const CreatorCourseStudioApp(),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('My Learning'), findsOneWidget);
+    expect(find.text('Welcome, Test Student'), findsOneWidget);
+  });
+
+  testWidgets('Authenticated Admin redirects to Admin Moderation dashboard',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            _FakeAuthRepository(_sampleProfile(UserRole.admin)),
+          ),
+        ],
+        child: const CreatorCourseStudioApp(),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('Admin Moderation'), findsOneWidget);
+    expect(find.text('Signed in as Test Admin'), findsOneWidget);
   });
 }
