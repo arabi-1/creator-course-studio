@@ -71,6 +71,43 @@ AppException mapToAppException(Object error) {
     );
   }
 
+  if (error is FunctionException) {
+    final details = error.details;
+    String? serverMessage;
+    String? serverCode;
+    if (details is Map) {
+      serverMessage = details['error'] as String?;
+      serverCode = details['code'] as String?;
+    } else if (details is String && details.trim().isNotEmpty) {
+      serverMessage = details.trim();
+    }
+
+    final message = serverMessage ??
+        error.reasonPhrase ??
+        'AI service request failed (HTTP ${error.status}).';
+
+    if (error.status == 429) {
+      return QuotaExceededException(
+        message,
+        code: serverCode ?? 'quota_exceeded',
+      );
+    }
+
+    if (error.status == 401 || error.status == 403) {
+      return AppAuthException(
+        message,
+        code: serverCode ?? '${error.status}',
+        cause: error,
+      );
+    }
+
+    return AppException(
+      message,
+      code: serverCode ?? '${error.status}',
+      cause: error,
+    );
+  }
+
   return AppException(
     'Something went wrong. Please check your connection and try again.',
     cause: error,
