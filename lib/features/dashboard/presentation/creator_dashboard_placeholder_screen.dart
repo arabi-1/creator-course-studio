@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../courses/presentation/courses_providers.dart';
@@ -35,8 +36,14 @@ class CreatorDashboardPlaceholderScreen extends ConsumerWidget {
                 ]);
               } catch (error) {
                 if (!context.mounted) return;
+                final message = error is AppException
+                    ? error.message
+                    : 'Refresh failed. Check your internet connection.';
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Refresh failed: $error')),
+                  SnackBar(
+                    content: Text(message),
+                    backgroundColor: AppColors.error.withValues(alpha: 0.92),
+                  ),
                 );
               }
             },
