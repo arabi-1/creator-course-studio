@@ -22,6 +22,11 @@ class ConfigurationException extends AppException {
   const ConfigurationException(super.message);
 }
 
+/// Thrown when a user exceeds their [SubscriptionPlan] limit.
+class QuotaExceededException extends AppException {
+  const QuotaExceededException(super.message, {super.code});
+}
+
 /// Converts raw SDK / network errors into user-friendly [AppException]s.
 AppException mapToAppException(Object error) {
   if (error is AppException) return error;
