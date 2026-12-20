@@ -236,7 +236,44 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
               ),
             ],
             const SizedBox(height: 20),
-            if (courses.isEmpty)
+            if (coursesAsync.isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.amber),
+                ),
+              )
+            else if (coursesAsync.hasError)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: AppColors.error,
+                        size: 36,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        coursesAsync.error is AppException
+                            ? (coursesAsync.error as AppException).message
+                            : 'Could not load your courses.',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: () => ref
+                            .read(creatorCoursesProvider.notifier)
+                            .refresh(),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (courses.isEmpty)
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(20),
