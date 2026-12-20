@@ -6,20 +6,30 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../agents/presentation/ai_service_providers.dart';
+import '../../agents/presentation/approval_inbox_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../dashboard/domain/dashboard_models.dart';
+import '../../dashboard/presentation/dashboard_providers.dart';
+import '../../dashboard/presentation/widgets/plan_upgrade_sheet.dart';
 import '../domain/course.dart';
 import 'courses_providers.dart';
 import 'widgets/course_form_sheet.dart';
 
-/// Main Creator Studio course management body rendered inside the Creator Dashboard.
-class CreatorCoursesBody extends ConsumerWidget {
+/// Main Creator Studio body rendered inside the Creator Dashboard:
+/// Analytics, Quota Bars, Plan Upgrade, AI Studio / Inbox / Engagement shortcuts,
+/// and the Creator's course list.
+class CreatorCoursesBody extends ConsumerStatefulWidget {
   const CreatorCoursesBody({super.key});
 
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    Course course,
-  ) async {
+  @override
+  ConsumerState<CreatorCoursesBody> createState() => _CreatorCoursesBodyState();
+}
+
+class _CreatorCoursesBodyState extends ConsumerState<CreatorCoursesBody> {
+  bool _isRunningEngagement = false;
+
+  Future<void> _confirmDelete(Course course) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -49,12 +59,13 @@ class CreatorCoursesBody extends ConsumerWidget {
 
     try {
       await ref.read(creatorCoursesProvider.notifier).deleteCourse(course.id);
-      if (!context.mounted) return;
+      ref.invalidate(creatorAnalyticsProvider);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Deleted "${course.title}".')),
       );
     } on AppException catch (error) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error.message),
@@ -64,15 +75,12 @@ class CreatorCoursesBody extends ConsumerWidget {
     }
   }
 
-  Future<void> _togglePublish(
-    BuildContext context,
-    WidgetRef ref,
-    Course course,
-  ) async {
+  Future<void> _togglePublish(Course course) async {
     try {
       final updated =
           await ref.read(creatorCoursesProvider.notifier).togglePublish(course);
-      if (!context.mounted) return;
+      ref.invalidate(creatorAnalyticsProvider);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -83,7 +91,7 @@ class CreatorCoursesBody extends ConsumerWidget {
         ),
       );
     } on AppException catch (error) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error.message),
@@ -93,17 +101,113 @@ class CreatorCoursesBody extends ConsumerWidget {
     }
   }
 
+  Future<void> _runEngagementAgent(List<Course> courses) async {
+    if (courses.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Create a course first to run the Engagement Agent.'),
+        ),
+      );
+      return;
+    }
+
+    Course? selectedCourse = courses.length == 1 ? courses.first : null;
+    if (selectedCourse == null) {
+      selectedCourse = await showDialog<Course>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Run Engagement Agent'),
+          children: [
+            for (final course in courses)
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(context).pop(course),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(course.title),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    if (selectedCourse == null || !mounted) return;
+
+    setState(() => _isRunningEngagement = true);
+    try {
+      final result =
+          await ref.read(agentsRepositoryProvider).runEngagementScan(
+                courseId: selectedCourse.id,
+              );
+
+      await ref.read(authControllerProvider.notifier).refreshProfile();
+      ref.invalidate(approvalInboxProvider);
+      ref.invalidate(creatorAnalyticsProvider);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text(
+            'Engagement digest queued (${result.stats.inactiveCount} inactive, '
+            '${result.stats.strugglingCount} struggling). Review in Approval Inbox!',
+          ),
+          action: SnackBarAction(
+            label: 'Open Inbox',
+            textColor: AppColors.amber,
+            onPressed: () =>
+                context.push('${AppRoutes.creatorDashboard}/inbox'),
+          ),
+        ),
+      );
+    } on QuotaExceededException catch (error) {
+      if (!mounted) return;
+      showQuotaExceededSnackBar(context, error.message);
+    } on AppException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.message),
+          backgroundColor: AppColors.error.withValues(alpha: 0.92),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Engagement Agent failed. Please try again.'),
+          backgroundColor: AppColors.error.withValues(alpha: 0.92),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isRunningEngagement = false);
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final profile = ref.watch(authControllerProvider).valueOrNull;
     final coursesAsync = ref.watch(creatorCoursesProvider);
+    final analytics =
+        ref.watch(creatorAnalyticsProvider).valueOrNull ??
+            CreatorAnalytics.empty;
     final textTheme = Theme.of(context).textTheme;
-    final courseCount = coursesAsync.valueOrNull?.length ?? 0;
-    final maxCourses = profile?.plan.maxCourses;
+
+    final courses = coursesAsync.valueOrNull ?? const <Course>[];
+    final plan = profile?.plan ?? SubscriptionPlan.free;
+    final aiUsed = profile?.aiGenerationsUsed ?? 0;
+    final aiLimit = plan.maxAiGenerationsPerMonth;
+    final tutorUsed = profile?.tutorQuestionsUsed ?? 0;
+    final tutorLimit = plan.maxTutorQuestionsPerMonth;
 
     return RefreshIndicator(
       color: AppColors.amber,
-      onRefresh: () => ref.read(creatorCoursesProvider.notifier).refresh(),
+      onRefresh: () => Future.wait([
+        ref.read(authControllerProvider.notifier).refreshProfile(),
+        ref.read(creatorCoursesProvider.notifier).refresh(),
+        ref.read(creatorAnalyticsProvider.notifier).refresh(),
+        ref.read(notificationsProvider.notifier).refresh(),
+      ]),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
         children: [
@@ -126,43 +230,172 @@ class CreatorCoursesBody extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Chip(
-                  avatar: const Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 16,
-                    color: AppColors.amber,
-                  ),
-                  label: Text(
-                    'CREATOR • ${(profile?.plan.label ?? 'Free').toUpperCase()} PLAN',
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Chip(
+                      avatar: const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 16,
+                        color: AppColors.amber,
+                      ),
+                      label: Text('CREATOR • ${plan.label.toUpperCase()} PLAN'),
+                    ),
+                    ActionChip(
+                      avatar: const Icon(
+                        Icons.upgrade_rounded,
+                        size: 16,
+                        color: AppColors.coral,
+                      ),
+                      label: const Text('Upgrade Plan'),
+                      onPressed: () => showPlanUpgradeSheet(context),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Text(
                   'Assalam-o-Alaikum, ${profile?.displayName ?? 'Creator'}',
                   style: textTheme.headlineSmall,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(profile?.email ?? '', style: textTheme.bodyMedium),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    _QuotaTile(
-                      label: 'Courses',
-                      value: maxCourses == null
-                          ? '$courseCount / Unlimited'
-                          : '$courseCount / $maxCourses',
-                      color: AppColors.amber,
-                    ),
-                    const SizedBox(width: 10),
-                    _QuotaTile(
-                      label: 'Student Cap',
-                      value: '${profile?.plan.maxStudents ?? 25} max',
-                      color: AppColors.coral,
-                    ),
-                  ],
+                _QuotaProgressRow(
+                  label: 'AI Lesson Generations',
+                  used: aiUsed,
+                  limit: aiLimit,
+                  color: AppColors.aiViolet,
+                ),
+                const SizedBox(height: 10),
+                _QuotaProgressRow(
+                  label: 'AI Tutor Questions',
+                  used: tutorUsed,
+                  limit: tutorLimit,
+                  color: AppColors.amber,
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _AnalyticsCard(
+                  icon: Icons.people_outline_rounded,
+                  color: AppColors.info,
+                  label: 'Enrollments',
+                  value: '${analytics.totalEnrollments}',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _AnalyticsCard(
+                  icon: Icons.payments_outlined,
+                  color: AppColors.success,
+                  label: 'Revenue (PKR)',
+                  value: '${analytics.totalRevenuePkr}',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _AnalyticsCard(
+                  icon: Icons.public_rounded,
+                  color: AppColors.amber,
+                  label: 'Published',
+                  value: '${analytics.publishedCourses}/${analytics.totalCourses}',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _AnalyticsCard(
+                  icon: Icons.inbox_rounded,
+                  color: AppColors.coral,
+                  label: 'Pending Inbox',
+                  value: '${analytics.pendingInboxCount}',
+                  onTap: () =>
+                      context.push('${AppRoutes.creatorDashboard}/inbox'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text('AI Studio & Agents', style: textTheme.titleMedium),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.aiViolet.withValues(alpha: 0.2),
+                  foregroundColor: AppColors.textPrimary,
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: () =>
+                    context.push('${AppRoutes.creatorDashboard}/ai-studio'),
+                icon: const Icon(
+                  Icons.auto_fix_high_rounded,
+                  size: 18,
+                  color: AppColors.aiViolet,
+                ),
+                label: const Text('AI Studio'),
+              ),
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.coral.withValues(alpha: 0.18),
+                  foregroundColor: AppColors.textPrimary,
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: () =>
+                    context.push('${AppRoutes.creatorDashboard}/inbox'),
+                icon: Badge(
+                  isLabelVisible: analytics.pendingInboxCount > 0,
+                  backgroundColor: AppColors.coral,
+                  label: Text('${analytics.pendingInboxCount}'),
+                  child: const Icon(
+                    Icons.inbox_rounded,
+                    size: 18,
+                    color: AppColors.coral,
+                  ),
+                ),
+                label: const Text('Approval Inbox'),
+              ),
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.amber.withValues(alpha: 0.16),
+                  foregroundColor: AppColors.textPrimary,
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: _isRunningEngagement
+                    ? null
+                    : () => _runEngagementAgent(courses),
+                icon: _isRunningEngagement
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.amber,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.campaign_rounded,
+                        size: 18,
+                        color: AppColors.amber,
+                      ),
+                label: Text(
+                  _isRunningEngagement
+                      ? 'Scanning Cohort...'
+                      : 'Run Engagement Agent',
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 22),
           Row(
@@ -170,7 +403,12 @@ class CreatorCoursesBody extends ConsumerWidget {
             children: [
               Text('Your Courses', style: textTheme.titleLarge),
               TextButton.icon(
-                onPressed: () => showCourseFormSheet(context),
+                onPressed: () async {
+                  final created = await showCourseFormSheet(context);
+                  if (created != null) {
+                    ref.invalidate(creatorAnalyticsProvider);
+                  }
+                },
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('New Course'),
               ),
@@ -213,8 +451,8 @@ class CreatorCoursesBody extends ConsumerWidget {
                 ),
               ),
             ),
-            data: (courses) {
-              if (courses.isEmpty) {
+            data: (courseList) {
+              if (courseList.isEmpty) {
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -246,7 +484,12 @@ class CreatorCoursesBody extends ConsumerWidget {
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
-                          onPressed: () => showCourseFormSheet(context),
+                          onPressed: () async {
+                            final created = await showCourseFormSheet(context);
+                            if (created != null) {
+                              ref.invalidate(creatorAnalyticsProvider);
+                            }
+                          },
                           icon: const Icon(Icons.add_rounded),
                           label: const Text('Create Course'),
                         ),
@@ -258,19 +501,23 @@ class CreatorCoursesBody extends ConsumerWidget {
 
               return Column(
                 children: [
-                  for (final course in courses) ...[
+                  for (final course in courseList) ...[
                     _CreatorCourseCard(
                       course: course,
                       onOpenBuilder: () => context.push(
                         '${AppRoutes.creatorDashboard}/course/${course.id}',
                       ),
-                      onEdit: () => showCourseFormSheet(
-                        context,
-                        existingCourse: course,
-                      ),
-                      onDelete: () => _confirmDelete(context, ref, course),
-                      onTogglePublish: () =>
-                          _togglePublish(context, ref, course),
+                      onEdit: () async {
+                        final updated = await showCourseFormSheet(
+                          context,
+                          existingCourse: course,
+                        );
+                        if (updated != null) {
+                          ref.invalidate(creatorAnalyticsProvider);
+                        }
+                      },
+                      onDelete: () => _confirmDelete(course),
+                      onTogglePublish: () => _togglePublish(course),
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -279,6 +526,119 @@ class CreatorCoursesBody extends ConsumerWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _QuotaProgressRow extends StatelessWidget {
+  const _QuotaProgressRow({
+    required this.label,
+    required this.used,
+    required this.limit,
+    required this.color,
+  });
+
+  final String label;
+  final int used;
+  final int limit;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = limit <= 0 ? 0.0 : (used / limit).clamp(0.0, 1.0);
+    final isNearLimit = ratio >= 0.85;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              '$used / $limit',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: isNearLimit ? AppColors.error : color,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(5),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 6,
+            backgroundColor: AppColors.surface.withValues(alpha: 0.75),
+            color: isNearLimit ? AppColors.error : color,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AnalyticsCard extends StatelessWidget {
+  const _AnalyticsCard({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: color, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value,
+                      style: textTheme.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      label,
+                      style: textTheme.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -485,45 +845,6 @@ class _CourseThumb extends StatelessWidget {
                 color: AppColors.amber,
                 size: 30,
               ),
-      ),
-    );
-  }
-}
-
-class _QuotaTile extends StatelessWidget {
-  const _QuotaTile({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.surface.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: color,
-                  ),
-            ),
-          ],
-        ),
       ),
     );
   }
