@@ -44,23 +44,25 @@ class AuthBrandHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Creator Course Studio',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Creator Course Studio',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
                   ),
-                ),
-                Text(
-                  'AI-Powered Studio for Pakistani Creators',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.amber,
+                  Text(
+                    'AI-Powered Studio for Pakistani Creators',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.amber,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

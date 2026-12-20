@@ -77,12 +77,19 @@ void main() {
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Create Account'));
     await tester.tap(find.text('Create Account'));
     await tester.pumpAndSettle();
 
     expect(find.text('Create your account'), findsOneWidget);
     expect(find.text('Creator'), findsOneWidget);
     expect(find.text('Student'), findsOneWidget);
+    expect(find.text('Join as Creator'), findsOneWidget);
+
+    await tester.tap(find.text('Student'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Join as Student'), findsOneWidget);
   });
 
   testWidgets('Authenticated Creator redirects to Creator Studio dashboard',
