@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../domain/course_aggregates.dart';
@@ -340,6 +342,47 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                           activeLesson!,
                           progressMap[activeLesson.id],
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    AppColors.aiViolet.withValues(alpha: 0.2),
+                                foregroundColor: AppColors.textPrimary,
+                                minimumSize: const Size(0, 44),
+                              ),
+                              onPressed: () => context.push(
+                                '${AppRoutes.studentDashboard}/course/${widget.courseId}/tutor',
+                              ),
+                              icon: const Icon(
+                                Icons.psychology_alt_rounded,
+                                size: 18,
+                                color: AppColors.aiViolet,
+                              ),
+                              label: const Text('Ask AI Tutor'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                              ),
+                              onPressed: () => context.push(
+                                '${AppRoutes.studentDashboard}/lesson/${activeLesson!.id}/quiz',
+                              ),
+                              icon: const Icon(
+                                Icons.quiz_outlined,
+                                size: 18,
+                                color: AppColors.amber,
+                              ),
+                              label: const Text('Take Quiz'),
+                            ),
+                          ),
+                        ],
                       ),
                       if (activeLesson.summary?.trim().isNotEmpty == true) ...[
                         const SizedBox(height: 14),
