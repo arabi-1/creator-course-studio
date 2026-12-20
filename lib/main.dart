@@ -12,7 +12,7 @@ Future<void> main() async {
   if (EnvConfig.isConfigured) {
     await Supabase.initialize(
       url: EnvConfig.supabaseUrl,
-      anonKey: EnvConfig.supabaseAnonKey,
+      publishableKey: EnvConfig.supabaseAnonKey,
     );
   }
 
