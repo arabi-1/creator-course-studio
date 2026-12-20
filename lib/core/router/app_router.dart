@@ -1,0 +1,122 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/admin/presentation/admin_dashboard_placeholder_screen.dart';
+import '../../features/auth/domain/user_profile.dart';
+import '../../features/auth/domain/user_role.dart';
+import '../../features/auth/presentation/auth_providers.dart';
+import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/signup_screen.dart';
+import '../../features/auth/presentation/splash_screen.dart';
+import '../../features/auth/presentation/suspended_screen.dart';
+import '../../features/dashboard/presentation/creator_dashboard_placeholder_screen.dart';
+import '../../features/dashboard/presentation/student_dashboard_placeholder_screen.dart';
+import '../constants/app_constants.dart';
+
+/// Bridges Riverpod auth state changes into [GoRouter.refreshListenable] so
+/// the router evaluates redirects without being recreated.
+class _RouterRefreshNotifier extends ChangeNotifier {
+  _RouterRefreshNotifier(Ref ref) {
+    _subscription = ref.listen<AsyncValue<UserProfile?>>(
+      authControllerProvider,
+      (_, _) => notifyListeners(),
+    );
+  }
+
+  late final ProviderSubscription<AsyncValue<UserProfile?>> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.close();
+    super.dispose();
+  }
+}
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier(ref);
+  ref.onDispose(refreshNotifier.dispose);
+
+  final router = GoRouter(
+    initialLocation: AppRoutes.splash,
+    debugLogDiagnostics: kDebugMode,
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final authState = ref.read(authControllerProvider);
+      final location = state.matchedLocation;
+
+      if (authState.isLoading) {
+        return location == AppRoutes.splash ? null : AppRoutes.splash;
+      }
+
+      final profile = authState.valueOrNull;
+      final isAuthRoute =
+          location == AppRoutes.login || location == AppRoutes.signup;
+
+      if (profile == null) {
+        return isAuthRoute ? null : AppRoutes.login;
+      }
+
+      if (profile.isSuspended) {
+        return location == AppRoutes.suspended ? null : AppRoutes.suspended;
+      }
+
+      final targetHome = profile.role.homeRoute;
+
+      if (isAuthRoute ||
+          location == AppRoutes.splash ||
+          location == AppRoutes.suspended) {
+        return targetHome;
+      }
+
+      // Enforce strict role boundaries on top-level dashboards.
+      if (location.startsWith(AppRoutes.creatorDashboard) &&
+          profile.role != UserRole.creator) {
+        return targetHome;
+      }
+      if (location.startsWith(AppRoutes.studentDashboard) &&
+          profile.role != UserRole.student) {
+        return targetHome;
+      }
+      if (location.startsWith(AppRoutes.adminDashboard) &&
+          profile.role != UserRole.admin) {
+        return targetHome;
+      }
+
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.signup,
+        builder: (context, state) => const SignUpScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.suspended,
+        builder: (context, state) => const SuspendedScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.creatorDashboard,
+        builder: (context, state) => const CreatorDashboardPlaceholderScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.studentDashboard,
+        builder: (context, state) => const StudentDashboardPlaceholderScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.adminDashboard,
+        builder: (context, state) => const AdminDashboardPlaceholderScreen(),
+      ),
+    ],
+  );
+
+  ref.onDispose(router.dispose);
+  return router;
+});
