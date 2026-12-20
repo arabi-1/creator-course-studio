@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../courses/presentation/courses_providers.dart';
 import '../../courses/presentation/creator_courses_body.dart';
 import '../../courses/presentation/widgets/course_form_sheet.dart';
+import 'dashboard_providers.dart';
+import 'widgets/notifications_bell_button.dart';
 
-/// Creator Dashboard housing the Creator's course studio & management tools.
+/// Creator Dashboard housing analytics, AI Studio/Inbox shortcuts & courses.
 class CreatorDashboardPlaceholderScreen extends ConsumerWidget {
   const CreatorDashboardPlaceholderScreen({super.key});
 
@@ -17,13 +20,18 @@ class CreatorDashboardPlaceholderScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Creator Studio'),
         actions: [
+          const NotificationsBellButton(
+            notificationsRoute: '${AppRoutes.creatorDashboard}/notifications',
+          ),
           IconButton(
-            tooltip: 'Refresh courses',
+            tooltip: 'Refresh studio',
             onPressed: () async {
               try {
                 await Future.wait([
                   ref.read(authControllerProvider.notifier).refreshProfile(),
                   ref.read(creatorCoursesProvider.notifier).refresh(),
+                  ref.read(creatorAnalyticsProvider.notifier).refresh(),
+                  ref.read(notificationsProvider.notifier).refresh(),
                 ]);
               } catch (error) {
                 if (!context.mounted) return;
@@ -45,7 +53,12 @@ class CreatorDashboardPlaceholderScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.amber,
         foregroundColor: const Color(0xFF1A1205),
-        onPressed: () => showCourseFormSheet(context),
+        onPressed: () async {
+          final created = await showCourseFormSheet(context);
+          if (created != null) {
+            ref.invalidate(creatorAnalyticsProvider);
+          }
+        },
         icon: const Icon(Icons.add_rounded),
         label: const Text('New Course'),
       ),

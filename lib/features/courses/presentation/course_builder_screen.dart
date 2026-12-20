@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../agents/presentation/ai_service_providers.dart';
+import '../../agents/presentation/approval_inbox_providers.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../../dashboard/presentation/dashboard_providers.dart';
+import '../../dashboard/presentation/widgets/plan_upgrade_sheet.dart';
 import '../domain/course_aggregates.dart';
 import '../domain/lesson.dart';
 import '../domain/module.dart';
@@ -12,13 +19,72 @@ import 'widgets/course_form_sheet.dart';
 import 'widgets/lesson_form_sheet.dart';
 
 /// Creator Course Builder: manages Modules, Lessons, media uploads & transcripts.
-class CourseBuilderScreen extends ConsumerWidget {
+class CourseBuilderScreen extends ConsumerStatefulWidget {
   const CourseBuilderScreen({
     super.key,
     required this.courseId,
   });
 
   final String courseId;
+
+  @override
+  ConsumerState<CourseBuilderScreen> createState() =>
+      _CourseBuilderScreenState();
+}
+
+class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
+  String? _runningAgentLessonId;
+
+  String get courseId => widget.courseId;
+
+  Future<void> _runCourseBuilderAgent(Lesson lesson) async {
+    if ((lesson.transcript?.trim().length ?? 0) < 30) {
+      _showError(
+        context,
+        'Add a transcript (at least 30 characters) to "${lesson.title}" before running the Course Builder Agent.',
+      );
+      return;
+    }
+
+    setState(() => _runningAgentLessonId = lesson.id);
+    try {
+      final result = await ref.read(agentsRepositoryProvider).runCourseBuilder(
+            lessonId: lesson.id,
+            transcript: lesson.transcript,
+          );
+
+      await ref.read(authControllerProvider.notifier).refreshProfile();
+      ref.invalidate(approvalInboxProvider);
+      ref.invalidate(creatorAnalyticsProvider);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text(
+            'Indexed ${result.chunksIndexed} chunks & drafted summary + quiz in Approval Inbox!',
+          ),
+          action: SnackBarAction(
+            label: 'Open Inbox',
+            textColor: AppColors.amber,
+            onPressed: () =>
+                context.push('${AppRoutes.creatorDashboard}/inbox'),
+          ),
+        ),
+      );
+    } on QuotaExceededException catch (error) {
+      if (!mounted) return;
+      showQuotaExceededSnackBar(context, error.message);
+    } on AppException catch (error) {
+      if (!mounted) return;
+      _showError(context, error.message);
+    } catch (_) {
+      if (!mounted) return;
+      _showError(context, 'Course Builder Agent failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => _runningAgentLessonId = null);
+    }
+  }
 
   Future<void> _showModuleDialog(
     BuildContext context,
@@ -181,7 +247,7 @@ class CourseBuilderScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final detailAsync = ref.watch(courseDetailProvider(courseId));
     final textTheme = Theme.of(context).textTheme;
 
@@ -395,6 +461,7 @@ class CourseBuilderScreen extends ConsumerWidget {
               _ModuleCard(
                 courseId: courseId,
                 entry: entry,
+                runningAgentLessonId: _runningAgentLessonId,
                 onRenameModule: () => _showModuleDialog(
                   context,
                   ref,
@@ -415,6 +482,7 @@ class CourseBuilderScreen extends ConsumerWidget {
                 ),
                 onDeleteLesson: (lesson) =>
                     _confirmDeleteLesson(context, ref, lesson),
+                onRunCourseBuilder: _runCourseBuilderAgent,
               ),
               const SizedBox(height: 14),
             ],
@@ -428,20 +496,24 @@ class _ModuleCard extends StatelessWidget {
   const _ModuleCard({
     required this.courseId,
     required this.entry,
+    required this.runningAgentLessonId,
     required this.onRenameModule,
     required this.onDeleteModule,
     required this.onAddLesson,
     required this.onEditLesson,
     required this.onDeleteLesson,
+    required this.onRunCourseBuilder,
   });
 
   final String courseId;
   final ModuleWithLessons entry;
+  final String? runningAgentLessonId;
   final VoidCallback onRenameModule;
   final VoidCallback onDeleteModule;
   final VoidCallback onAddLesson;
   final ValueChanged<Lesson> onEditLesson;
   final ValueChanged<Lesson> onDeleteLesson;
+  final ValueChanged<Lesson> onRunCourseBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -514,66 +586,103 @@ class _ModuleCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(AppRadii.md),
                       border: Border.all(color: AppColors.border),
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Icon(
-                          lesson.hasVideo
-                              ? Icons.play_circle_fill_rounded
-                              : Icons.video_call_outlined,
-                          color: lesson.hasVideo
-                              ? AppColors.amber
-                              : AppColors.textMuted,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(lesson.title, style: textTheme.titleSmall),
-                              const SizedBox(height: 4),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              lesson.hasVideo
+                                  ? Icons.play_circle_fill_rounded
+                                  : Icons.video_call_outlined,
+                              color: lesson.hasVideo
+                                  ? AppColors.amber
+                                  : AppColors.textMuted,
+                              size: 24,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    lesson.formattedDuration,
-                                    style: textTheme.bodySmall,
-                                  ),
-                                  Text(
-                                    lesson.isPublished ? '• Published' : '• Draft',
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: lesson.isPublished
-                                          ? AppColors.success
-                                          : AppColors.textMuted,
-                                    ),
-                                  ),
-                                  if (lesson.transcript?.trim().isNotEmpty == true)
-                                    Text(
-                                      '• Transcript Ready',
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: AppColors.aiViolet,
+                                  Text(lesson.title,
+                                      style: textTheme.titleSmall),
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    children: [
+                                      Text(
+                                        lesson.formattedDuration,
+                                        style: textTheme.bodySmall,
                                       ),
-                                    ),
+                                      Text(
+                                        lesson.isPublished
+                                            ? '• Published'
+                                            : '• Draft',
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: lesson.isPublished
+                                              ? AppColors.success
+                                              : AppColors.textMuted,
+                                        ),
+                                      ),
+                                      if (lesson.transcript?.trim().isNotEmpty ==
+                                          true)
+                                        Text(
+                                          '• Transcript Ready',
+                                          style: textTheme.bodySmall?.copyWith(
+                                            color: AppColors.aiViolet,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                            IconButton(
+                              tooltip: 'Edit lesson',
+                              iconSize: 20,
+                              onPressed: () => onEditLesson(lesson),
+                              icon: const Icon(Icons.edit_outlined),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete lesson',
+                              iconSize: 20,
+                              onPressed: () => onDeleteLesson(lesson),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ],
                         ),
-                        IconButton(
-                          tooltip: 'Edit lesson',
-                          iconSize: 20,
-                          onPressed: () => onEditLesson(lesson),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete lesson',
-                          iconSize: 20,
-                          onPressed: () => onDeleteLesson(lesson),
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            color: AppColors.error,
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: ActionChip(
+                            avatar: runningAgentLessonId == lesson.id
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.aiViolet,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 16,
+                                    color: AppColors.aiViolet,
+                                  ),
+                            label: Text(
+                              runningAgentLessonId == lesson.id
+                                  ? 'Running Course Builder Agent...'
+                                  : 'Run Course Builder Agent',
+                            ),
+                            onPressed: runningAgentLessonId != null
+                                ? null
+                                : () => onRunCourseBuilder(lesson),
                           ),
                         ),
                       ],
