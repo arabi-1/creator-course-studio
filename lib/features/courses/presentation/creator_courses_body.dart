@@ -112,24 +112,22 @@ class _CreatorCoursesBodyState extends ConsumerState<CreatorCoursesBody> {
     }
 
     Course? selectedCourse = courses.length == 1 ? courses.first : null;
-    if (selectedCourse == null) {
-      selectedCourse = await showDialog<Course>(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: const Text('Run Engagement Agent'),
-          children: [
-            for (final course in courses)
-              SimpleDialogOption(
-                onPressed: () => Navigator.of(context).pop(course),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(course.title),
-                ),
+    selectedCourse ??= await showDialog<Course>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Run Engagement Agent'),
+        children: [
+          for (final course in courses)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(course),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(course.title),
               ),
-          ],
-        ),
-      );
-    }
+            ),
+        ],
+      ),
+    );
 
     if (selectedCourse == null || !mounted) return;
 
