@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Shared brand constants & radius tokens from Stitch (`creator_course_studio_design_system.md`).
+/// Shared brand constants & radius tokens (Deep Slate-Teal + Warm Coral + Muted AI Violet).
 class AppColors {
   const AppColors._();
 
   // Brand accents shared across Light & Dark themes
-  static const Color primary = Color(0xFFFF7F45);
+  static const Color primary = Color(0xFFFF6B4A);
   static const Color onPrimary = Color(0xFF111827);
-  static const Color coral = Color(0xFFFF7F45);
-  static const Color amber = Color(0xFFFF7F45);
-  static const Color aiViolet = Color(0xFF8B5CF6);
+  static const Color coral = Color(0xFFFF6B4A);
+  static const Color amber = Color(0xFFFF6B4A);
+  static const Color aiViolet = Color(0xFF8B6CE8);
   static const Color success = Color(0xFF10B981);
   static const Color warning = Color(0xFFF59E0B);
   static const Color error = Color(0xFFEF4444);
@@ -19,26 +19,26 @@ class AppColors {
   // Light Mode tokens
   static const Color lightBackground = Color(0xFFF6F7F9);
   static const Color lightSurfaceCard = Color(0xFFFFFFFF);
-  static const Color lightSurfaceElevated = Color(0xFFEEF0F4);
-  static const Color lightHeroSurface = Color(0xFF3F6575);
+  static const Color lightSurfaceElevated = Color(0xFFEEF1F4);
+  static const Color lightHeroSurface = Color(0xFF1E3A4C);
   static const Color lightOnHeroSurface = Color(0xFFFFFFFF);
-  static const Color lightHeroSurfaceMuted = Color(0xFFE2EDF2);
-  static const Color lightHeroPill = Color(0xFF2E4C59);
-  static const Color lightOutline = Color(0xFFE2E5EC);
+  static const Color lightHeroSurfaceMuted = Color(0xFFC8DCE6);
+  static const Color lightHeroPill = Color(0xFF152A38);
+  static const Color lightOutline = Color(0xFFE0E5EC);
   static const Color lightOnSurface = Color(0xFF111827);
   static const Color lightOnSurfaceMuted = Color(0xFF6B7280);
 
   // Dark Mode tokens
-  static const Color darkBackground = Color(0xFF0E1316);
-  static const Color darkSurfaceCard = Color(0xFF161E24);
-  static const Color darkSurfaceElevated = Color(0xFF1E2830);
-  static const Color darkHeroSurface = Color(0xFF141B20);
-  static const Color darkOnHeroSurface = Color(0xFFF4F5F7);
-  static const Color darkHeroSurfaceMuted = Color(0xFF9CA3AF);
-  static const Color darkHeroPill = Color(0xFF1E2830);
-  static const Color darkOutline = Color(0xFF26323B);
-  static const Color darkOnSurface = Color(0xFFF4F5F7);
-  static const Color darkOnSurfaceMuted = Color(0xFF9CA3AF);
+  static const Color darkBackground = Color(0xFF0E171D);
+  static const Color darkSurfaceCard = Color(0xFF14212A);
+  static const Color darkSurfaceElevated = Color(0xFF1C2D38);
+  static const Color darkHeroSurface = Color(0xFF18303F);
+  static const Color darkOnHeroSurface = Color(0xFFF4F6F8);
+  static const Color darkHeroSurfaceMuted = Color(0xFF9FB4C2);
+  static const Color darkHeroPill = Color(0xFF10222D);
+  static const Color darkOutline = Color(0xFF253845);
+  static const Color darkOnSurface = Color(0xFFF4F6F8);
+  static const Color darkOnSurfaceMuted = Color(0xFF9FB4C2);
 }
 
 /// Shared Stitch border radii (`sm: 8`, `control: 12`, `card: 18`, `full: 9999`).
@@ -109,10 +109,10 @@ class StudioColors extends ThemeExtension<StudioColors> {
     outline: AppColors.lightOutline,
     onSurface: AppColors.lightOnSurface,
     onSurfaceMuted: AppColors.lightOnSurfaceMuted,
-    aiSurface: Color(0xFFF3EFFE),
-    onAiSurface: Color(0xFF5B21B6),
-    coralSurface: Color(0xFFFFF0E8),
-    onCoralSurface: Color(0xFF9A3412),
+    aiSurface: Color(0xFFF4F1FE),
+    onAiSurface: Color(0xFF6D48C7),
+    coralSurface: Color(0xFFFFEFEA),
+    onCoralSurface: Color(0xFFB33A1D),
     successSurface: Color(0xFFECFDF5),
     onSuccessSurface: Color(0xFF065F46),
     errorSurface: Color(0xFFFEF2F2),
@@ -127,14 +127,14 @@ class StudioColors extends ThemeExtension<StudioColors> {
     onHeroSurface: AppColors.darkOnHeroSurface,
     heroSurfaceMuted: AppColors.darkHeroSurfaceMuted,
     heroPill: AppColors.darkHeroPill,
-    onHeroPill: Color(0xFFF4F5F7),
+    onHeroPill: Color(0xFFF4F6F8),
     outline: AppColors.darkOutline,
     onSurface: AppColors.darkOnSurface,
     onSurfaceMuted: AppColors.darkOnSurfaceMuted,
-    aiSurface: Color(0xFF231B38),
-    onAiSurface: Color(0xFFC4B5FD),
-    coralSurface: Color(0xFF2D1D16),
-    onCoralSurface: Color(0xFFFFB088),
+    aiSurface: Color(0xFF1F1D32),
+    onAiSurface: Color(0xFFBEB0F4),
+    coralSurface: Color(0xFF2E1B18),
+    onCoralSurface: Color(0xFFFFA58F),
     successSurface: Color(0xFF112820),
     onSuccessSurface: Color(0xFF6EE7B7),
     errorSurface: Color(0xFF2D1619),
