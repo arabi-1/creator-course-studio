@@ -34,10 +34,14 @@ Future<void> showEnrollByCodeFlow(
       );
     } on AppException catch (error) {
       if (!context.mounted) return;
+      final colors = context.studioColors;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
+          content: Text(
+            error.message,
+            style: TextStyle(color: colors.onErrorSurface),
+          ),
+          backgroundColor: colors.errorSurface,
         ),
       );
     }
@@ -116,6 +120,7 @@ class _EnrollByCodeDialogState extends ConsumerState<_EnrollByCodeDialog> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return AlertDialog(
       title: const Text('Enroll by Invite Code'),
@@ -153,7 +158,9 @@ class _EnrollByCodeDialogState extends ConsumerState<_EnrollByCodeDialog> {
               const SizedBox(height: 10),
               Text(
                 _errorMessage!,
-                style: textTheme.bodySmall?.copyWith(color: AppColors.error),
+                style: textTheme.bodySmall?.copyWith(
+                  color: colors.onErrorSurface,
+                ),
               ),
             ],
           ],
@@ -173,7 +180,7 @@ class _EnrollByCodeDialogState extends ConsumerState<_EnrollByCodeDialog> {
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.2,
-                    color: Color(0xFF1A1205),
+                    color: AppColors.onPrimary,
                   ),
                 )
               : const Text('Continue'),

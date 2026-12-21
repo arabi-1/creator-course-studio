@@ -41,23 +41,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           );
     } on AppException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError(error.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Unexpected error while signing in.'),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError('Unexpected error while signing in.');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  void _showError(String message) {
+    final colors = context.studioColors;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: TextStyle(color: colors.onErrorSurface)),
+        backgroundColor: colors.errorSurface,
+      ),
+    );
   }
 
   @override
@@ -66,7 +66,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
@@ -77,7 +77,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     subtitle:
                         'Sign in to access your Creator Studio, enrolled courses, or admin workspace.',
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
                   const SupabaseConfigBanner(),
                   Card(
                     child: Padding(
@@ -103,13 +103,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 if (text.isEmpty) {
                                   return 'Please enter your email address.';
                                 }
-                                if (!text.contains('@') || !text.contains('.')) {
+                                if (!text.contains('@') ||
+                                    !text.contains('.')) {
                                   return 'Enter a valid email address.';
                                 }
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 14),
                             TextFormField(
                               controller: _passwordController,
                               enabled: !_isSubmitting,
@@ -145,16 +146,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 22),
                             ElevatedButton(
                               onPressed: _isSubmitting ? null : _handleLogin,
                               child: _isSubmitting
                                   ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
+                                      width: 20,
+                                      height: 20,
                                       child: CircularProgressIndicator(
-                                        strokeWidth: 2.4,
-                                        color: Color(0xFF1A1205),
+                                        strokeWidth: 2.2,
+                                        color: AppColors.onPrimary,
                                       ),
                                     )
                                   : const Text('Sign In'),
@@ -164,7 +165,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   Wrap(
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,

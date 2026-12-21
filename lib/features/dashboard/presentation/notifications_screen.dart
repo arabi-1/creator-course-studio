@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../domain/dashboard_models.dart';
 import 'dashboard_providers.dart';
 
@@ -15,10 +16,15 @@ class NotificationsScreen extends ConsumerWidget {
     final notificationsAsync = ref.watch(notificationsProvider);
     final unreadCount = ref.watch(unreadNotificationsCountProvider);
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: colors.outline),
+        ),
         actions: [
           if (unreadCount > 0)
             TextButton(
@@ -26,12 +32,16 @@ class NotificationsScreen extends ConsumerWidget {
                   ref.read(notificationsProvider.notifier).markAllRead(),
               child: const Text('Mark all read'),
             ),
+          const Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: ThemeToggleButton(),
+          ),
         ],
       ),
       body: SafeArea(
         child: notificationsAsync.when(
           loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.amber),
+            child: CircularProgressIndicator(color: AppColors.primary),
           ),
           error: (error, _) => Center(
             child: Padding(
@@ -39,9 +49,9 @@ class NotificationsScreen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
-                    color: AppColors.error,
+                    color: colors.onErrorSurface,
                     size: 40,
                   ),
                   const SizedBox(height: 10),
@@ -69,13 +79,16 @@ class NotificationsScreen extends ConsumerWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.notifications_none_rounded,
                         size: 48,
-                        color: AppColors.textMuted,
+                        color: colors.onSurfaceMuted,
                       ),
                       const SizedBox(height: 12),
-                      Text('You\'re all caught up', style: textTheme.titleMedium),
+                      Text(
+                        'You\'re all caught up',
+                        style: textTheme.titleMedium,
+                      ),
                       const SizedBox(height: 6),
                       Text(
                         'Course reminders and creator replies will appear here.',
@@ -89,11 +102,11 @@ class NotificationsScreen extends ConsumerWidget {
             }
 
             return RefreshIndicator(
-              color: AppColors.amber,
+              color: AppColors.primary,
               onRefresh: () =>
                   ref.read(notificationsProvider.notifier).refresh(),
               child: ListView.separated(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 itemCount: items.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
@@ -126,16 +139,15 @@ class _NotificationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
     final unread = !notification.isRead;
 
     return Card(
-      color: unread ? AppColors.surfaceElevated : AppColors.surface,
+      color: unread ? colors.coralSurface : colors.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.lg),
         side: BorderSide(
-          color: unread
-              ? AppColors.amber.withValues(alpha: 0.45)
-              : AppColors.border,
+          color: unread ? AppColors.primary : colors.outline,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -147,12 +159,12 @@ class _NotificationTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                margin: const EdgeInsets.only(top: 4),
-                width: 10,
-                height: 10,
+                margin: const EdgeInsets.only(top: 5),
+                width: 9,
+                height: 9,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: unread ? AppColors.amber : AppColors.border,
+                  color: unread ? AppColors.primary : colors.outline,
                 ),
               ),
               const SizedBox(width: 12),
@@ -164,12 +176,19 @@ class _NotificationTile extends StatelessWidget {
                       notification.title,
                       style: textTheme.titleSmall?.copyWith(
                         color: unread
-                            ? AppColors.textPrimary
-                            : AppColors.textSecondary,
+                            ? colors.onCoralSurface
+                            : colors.onSurface,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(notification.body, style: textTheme.bodyMedium),
+                    Text(
+                      notification.body,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: unread
+                            ? colors.onSurface
+                            : colors.onSurfaceMuted,
+                      ),
+                    ),
                   ],
                 ),
               ),

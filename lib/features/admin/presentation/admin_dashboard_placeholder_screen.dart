@@ -3,103 +3,92 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/studio_ui_components.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../auth/domain/user_profile.dart';
 import '../../auth/domain/user_role.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/moderation_report.dart';
 import 'admin_providers.dart';
 
-/// 3-tab Admin Moderation Panel (Users, Courses, Reports).
-class AdminDashboardPlaceholderScreen extends ConsumerWidget {
+enum _AdminTab { users, courses, reports }
+
+/// 3-tab Admin Moderation Panel styled with the Stitch Hero Header & Segmented Pills.
+class AdminDashboardPlaceholderScreen extends ConsumerStatefulWidget {
   const AdminDashboardPlaceholderScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdminDashboardPlaceholderScreen> createState() =>
+      _AdminDashboardPlaceholderScreenState();
+}
+
+class _AdminDashboardPlaceholderScreenState
+    extends ConsumerState<AdminDashboardPlaceholderScreen> {
+  _AdminTab _activeTab = _AdminTab.users;
+
+  @override
+  Widget build(BuildContext context) {
     final profile = ref.watch(authControllerProvider).valueOrNull;
     final openReportsCount = (ref.watch(adminReportsProvider).valueOrNull ??
             const <ModerationReport>[])
         .where((r) => r.isOpen)
         .length;
 
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Admin Moderation'),
-          actions: [
-            IconButton(
-              tooltip: 'Refresh all tabs',
-              onPressed: () {
-                ref.read(adminUsersProvider.notifier).refresh();
-                ref.read(adminCoursesProvider.notifier).refresh();
-                ref.read(adminReportsProvider.notifier).refresh();
-              },
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-            IconButton(
-              tooltip: 'Sign out',
-              onPressed: () =>
-                  ref.read(authControllerProvider.notifier).signOut(),
-              icon: const Icon(Icons.logout_rounded),
-            ),
-          ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(82),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.admin_panel_settings_rounded,
-                        size: 16,
-                        color: AppColors.aiViolet,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Signed in as ${profile?.displayName ?? 'Admin'}',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                TabBar(
-                  indicatorColor: AppColors.amber,
-                  labelColor: AppColors.amber,
-                  unselectedLabelColor: AppColors.textSecondary,
-                  tabs: [
-                    const Tab(icon: Icon(Icons.people_outline_rounded, size: 18), text: 'Users'),
-                    const Tab(icon: Icon(Icons.video_library_outlined, size: 18), text: 'Courses'),
-                    Tab(
-                      icon: Badge(
-                        isLabelVisible: openReportsCount > 0,
-                        backgroundColor: AppColors.coral,
-                        label: Text('$openReportsCount'),
-                        child: const Icon(Icons.flag_outlined, size: 18),
-                      ),
-                      text: 'Reports',
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        body: const SafeArea(
-          child: TabBarView(
-            children: [
-              _AdminUsersTab(),
-              _AdminCoursesTab(),
-              _AdminReportsTab(),
+    return Scaffold(
+      body: Column(
+        children: [
+          StudioHeroHeader(
+            title: 'Admin Moderation',
+            subtitle: 'Signed in as ${profile?.displayName ?? 'Admin'}',
+            actions: [
+              const ThemeToggleButton(onHeroSurface: true),
+              StudioCircleIconButton(
+                icon: Icons.refresh_rounded,
+                tooltip: 'Refresh all tabs',
+                onHeroSurface: true,
+                onTap: () {
+                  ref.read(adminUsersProvider.notifier).refresh();
+                  ref.read(adminCoursesProvider.notifier).refresh();
+                  ref.read(adminReportsProvider.notifier).refresh();
+                },
+              ),
+              StudioCircleIconButton(
+                icon: Icons.logout_rounded,
+                tooltip: 'Sign out',
+                onHeroSurface: true,
+                onTap: () =>
+                    ref.read(authControllerProvider.notifier).signOut(),
+              ),
             ],
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: StudioSegmentedTabs<_AdminTab>(
+              selected: _activeTab,
+              options: [
+                (_AdminTab.users, 'Users'),
+                (_AdminTab.courses, 'Courses'),
+                (
+                  _AdminTab.reports,
+                  openReportsCount > 0
+                      ? 'Reports ($openReportsCount)'
+                      : 'Reports',
+                ),
+              ],
+              onChanged: (tab) => setState(() => _activeTab = tab),
+            ),
+          ),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: switch (_activeTab) {
+                _AdminTab.users => const _AdminUsersTab(),
+                _AdminTab.courses => const _AdminCoursesTab(),
+                _AdminTab.reports => const _AdminReportsTab(),
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -132,10 +121,14 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
       );
     } on AppException catch (error) {
       if (!mounted) return;
+      final colors = context.studioColors;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
+          content: Text(
+            error.message,
+            style: TextStyle(color: colors.onErrorSurface),
+          ),
+          backgroundColor: colors.errorSurface,
         ),
       );
     }
@@ -150,7 +143,7 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -191,7 +184,7 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
         Expanded(
           child: usersAsync.when(
             loading: () => const Center(
-              child: CircularProgressIndicator(color: AppColors.amber),
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
             error: (error, _) => _AdminErrorView(
               message: error is AppException
@@ -219,7 +212,7 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
               }
 
               return RefreshIndicator(
-                color: AppColors.amber,
+                color: AppColors.primary,
                 onRefresh: () =>
                     ref.read(adminUsersProvider.notifier).refresh(),
                 child: ListView.separated(
@@ -267,25 +260,27 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
                               spacing: 8,
                               runSpacing: 6,
                               children: [
-                                _MiniBadge(
+                                StudioPillBadge(
                                   label: user.role.label.toUpperCase(),
-                                  color: switch (user.role) {
-                                    UserRole.creator => AppColors.amber,
-                                    UserRole.student => AppColors.info,
-                                    UserRole.admin => AppColors.aiViolet,
+                                  variant: switch (user.role) {
+                                    UserRole.creator =>
+                                      StudioBadgeVariant.coral,
+                                    UserRole.student =>
+                                      StudioBadgeVariant.neutral,
+                                    UserRole.admin => StudioBadgeVariant.ai,
                                   },
                                 ),
-                                _MiniBadge(
+                                StudioPillBadge(
                                   label: '${user.plan.label.toUpperCase()} PLAN',
-                                  color: AppColors.textSecondary,
+                                  variant: StudioBadgeVariant.neutral,
                                 ),
-                                _MiniBadge(
+                                StudioPillBadge(
                                   label: user.isSuspended
                                       ? 'SUSPENDED'
                                       : 'ACTIVE',
-                                  color: user.isSuspended
-                                      ? AppColors.error
-                                      : AppColors.success,
+                                  variant: user.isSuspended
+                                      ? StudioBadgeVariant.error
+                                      : StudioBadgeVariant.success,
                                 ),
                               ],
                             ),
@@ -352,10 +347,14 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
       );
     } on AppException catch (error) {
       if (!mounted) return;
+      final colors = context.studioColors;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
+          content: Text(
+            error.message,
+            style: TextStyle(color: colors.onErrorSurface),
+          ),
+          backgroundColor: colors.errorSurface,
         ),
       );
     }
@@ -369,7 +368,7 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
           child: Row(
             children: [
               ChoiceChip(
@@ -389,7 +388,7 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
         Expanded(
           child: coursesAsync.when(
             loading: () => const Center(
-              child: CircularProgressIndicator(color: AppColors.amber),
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
             error: (error, _) => _AdminErrorView(
               message: error is AppException
@@ -414,7 +413,7 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
               }
 
               return RefreshIndicator(
-                color: AppColors.amber,
+                color: AppColors.primary,
                 onRefresh: () =>
                     ref.read(adminCoursesProvider.notifier).refresh(),
                 child: ListView.separated(
@@ -443,18 +442,18 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
                               spacing: 8,
                               runSpacing: 6,
                               children: [
-                                _MiniBadge(
+                                StudioPillBadge(
                                   label: course.isPublished
-                                      ? 'PUBLISHED'
-                                      : 'UNPUBLISHED',
-                                  color: course.isPublished
-                                      ? AppColors.success
-                                      : AppColors.textMuted,
+                                      ? 'Published'
+                                      : 'Unpublished',
+                                  variant: course.isPublished
+                                      ? StudioBadgeVariant.success
+                                      : StudioBadgeVariant.neutral,
                                 ),
                                 if (course.isFlagged)
-                                  const _MiniBadge(
-                                    label: 'FLAGGED',
-                                    color: AppColors.error,
+                                  const StudioPillBadge(
+                                    label: 'Flagged',
+                                    variant: StudioBadgeVariant.error,
                                   ),
                               ],
                             ),
@@ -485,7 +484,7 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
                                         ? Icons.flag_outlined
                                         : Icons.flag_rounded,
                                     size: 16,
-                                    color: AppColors.coral,
+                                    color: AppColors.primary,
                                   ),
                                   label: Text(
                                     course.isFlagged ? 'Unflag' : 'Flag',
@@ -573,10 +572,14 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
       );
     } on AppException catch (error) {
       if (!mounted) return;
+      final colors = context.studioColors;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
+          content: Text(
+            error.message,
+            style: TextStyle(color: colors.onErrorSurface),
+          ),
+          backgroundColor: colors.errorSurface,
         ),
       );
     }
@@ -586,11 +589,12 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
   Widget build(BuildContext context) {
     final reportsAsync = ref.watch(adminReportsProvider);
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
           child: Row(
             children: [
               ChoiceChip(
@@ -610,7 +614,7 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
         Expanded(
           child: reportsAsync.when(
             loading: () => const Center(
-              child: CircularProgressIndicator(color: AppColors.amber),
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
             error: (error, _) => _AdminErrorView(
               message: error is AppException
@@ -628,10 +632,10 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.verified_user_outlined,
                         size: 46,
-                        color: AppColors.success,
+                        color: colors.onSuccessSurface,
                       ),
                       const SizedBox(height: 10),
                       Text(
@@ -646,7 +650,7 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
               }
 
               return RefreshIndicator(
-                color: AppColors.amber,
+                color: AppColors.primary,
                 onRefresh: () =>
                     ref.read(adminReportsProvider.notifier).refresh(),
                 child: ListView.separated(
@@ -670,17 +674,18 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
                                     style: textTheme.titleSmall,
                                   ),
                                 ),
-                                _MiniBadge(
-                                  label: report.status.label.toUpperCase(),
-                                  color: switch (report.status) {
+                                const SizedBox(width: 8),
+                                StudioPillBadge(
+                                  label: report.status.label,
+                                  variant: switch (report.status) {
                                     ModerationReportStatus.open =>
-                                      AppColors.coral,
+                                      StudioBadgeVariant.error,
                                     ModerationReportStatus.reviewed =>
-                                      AppColors.amber,
+                                      StudioBadgeVariant.coral,
                                     ModerationReportStatus.resolved =>
-                                      AppColors.success,
+                                      StudioBadgeVariant.success,
                                     ModerationReportStatus.dismissed =>
-                                      AppColors.textMuted,
+                                      StudioBadgeVariant.neutral,
                                   },
                                 ),
                               ],
@@ -739,32 +744,6 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
   }
 }
 
-class _MiniBadge extends StatelessWidget {
-  const _MiniBadge({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-              fontSize: 10,
-            ),
-      ),
-    );
-  }
-}
-
 class _AdminErrorView extends StatelessWidget {
   const _AdminErrorView({
     required this.message,
@@ -776,15 +755,16 @@ class _AdminErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.studioColors;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline_rounded,
-              color: AppColors.error,
+              color: colors.onErrorSurface,
               size: 40,
             ),
             const SizedBox(height: 10),

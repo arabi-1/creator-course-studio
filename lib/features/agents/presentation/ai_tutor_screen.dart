@@ -4,13 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/studio_ui_components.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../courses/presentation/courses_providers.dart';
 import '../../dashboard/presentation/widgets/plan_upgrade_sheet.dart';
 import '../domain/tutor_message.dart';
 import 'student_extras_providers.dart';
 
-/// Student grounded AI Tutor Chat screen (`/student/course/:courseId/tutor`).
+/// Student grounded AI Tutor Chat screen (`/student/course/:courseId/tutor`)
+/// matching Stitch `student_ai_tutor_chat/code.html`.
 class AiTutorScreen extends ConsumerStatefulWidget {
   const AiTutorScreen({
     super.key,
@@ -70,23 +73,23 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
       showQuotaExceededSnackBar(context, error.message);
     } on AppException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError(error.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Could not reach AI Tutor. Please try again.'),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError('Could not reach AI Tutor. Please try again.');
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
+  }
+
+  void _showError(String message) {
+    final colors = context.studioColors;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: TextStyle(color: colors.onErrorSurface)),
+        backgroundColor: colors.errorSurface,
+      ),
+    );
   }
 
   void _scrollToBottom() {
@@ -94,7 +97,7 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent + 120,
-          duration: const Duration(milliseconds: 260),
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
         );
       }
@@ -104,51 +107,59 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
   @override
   Widget build(BuildContext context) {
     final messagesAsync = ref.watch(tutorMessagesProvider(widget.courseId));
-    final courseTitle =
-        ref.watch(courseDetailProvider(widget.courseId)).valueOrNull?.course.title;
+    final courseTitle = ref
+        .watch(courseDetailProvider(widget.courseId))
+        .valueOrNull
+        ?.course
+        .title;
     final profile = ref.watch(authControllerProvider).valueOrNull;
     final plan = profile?.plan ?? SubscriptionPlan.free;
     final used = profile?.tutorQuestionsUsed ?? 0;
     final limit = plan.maxTutorQuestionsPerMonth;
+    final remaining = (limit - used).clamp(0, limit);
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Scaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('AI Course Tutor'),
-            if (courseTitle != null)
-              Text(
-                courseTitle,
-                style: textTheme.bodySmall?.copyWith(color: AppColors.amber),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.aiViolet.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '$used/$limit Qs',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.aiViolet,
-                    fontWeight: FontWeight.w700,
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'AI Course Tutor',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.headlineSmall,
                   ),
                 ),
+                const SizedBox(width: 8),
+                const StudioPillBadge(
+                  label: 'Grounded',
+                  variant: StudioBadgeVariant.ai,
+                ),
+              ],
+            ),
+            Text(
+              '${courseTitle ?? 'Course'} • $remaining/$limit left',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.bodySmall?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: colors.outline),
+        ),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: ThemeToggleButton(),
           ),
         ],
       ),
@@ -157,20 +168,18 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
           children: [
             if (_quotaWarning != null)
               Container(
-                margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.12),
+                  color: colors.coralSurface,
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(
-                    color: AppColors.warning.withValues(alpha: 0.45),
-                  ),
+                  border: Border.all(color: colors.outline),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.warning_amber_rounded,
-                      color: AppColors.warning,
+                      color: colors.onCoralSurface,
                       size: 20,
                     ),
                     const SizedBox(width: 10),
@@ -178,7 +187,7 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
                       child: Text(
                         _quotaWarning!,
                         style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.textPrimary,
+                          color: colors.onCoralSurface,
                         ),
                       ),
                     ),
@@ -192,7 +201,7 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
             Expanded(
               child: messagesAsync.when(
                 loading: () => const Center(
-                  child: CircularProgressIndicator(color: AppColors.amber),
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 ),
                 error: (error, _) => Center(
                   child: Padding(
@@ -200,9 +209,9 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline_rounded,
-                          color: AppColors.error,
+                          color: colors.onErrorSurface,
                           size: 40,
                         ),
                         const SizedBox(height: 10),
@@ -237,24 +246,25 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
                               width: 58,
                               height: 58,
                               decoration: BoxDecoration(
-                                color: AppColors.aiViolet.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(16),
+                                color: colors.aiSurface,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadii.lg),
                               ),
-                              child: const Icon(
-                                Icons.psychology_alt_rounded,
-                                color: AppColors.aiViolet,
-                                size: 32,
+                              child: Icon(
+                                Icons.smart_toy_rounded,
+                                color: colors.onAiSurface,
+                                size: 30,
                               ),
                             ),
                             const SizedBox(height: 16),
                             Text(
                               'Ask anything about this course',
-                              style: textTheme.titleLarge,
+                              style: textTheme.headlineMedium,
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Answers are grounded strictly in the creator\'s lesson transcripts with citations. If something isn\'t covered yet, it escalates straight to your creator.',
+                              'Answers are grounded strictly in the creator\'s lesson transcripts with citations. Off-syllabus questions escalate straight to your creator.',
                               style: textTheme.bodyMedium,
                               textAlign: TextAlign.center,
                             ),
@@ -276,11 +286,13 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
                 },
               ),
             ),
+
+            // Stitch Bottom Chat Input Bar
             Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: BoxDecoration(
+                color: colors.surfaceCard,
+                border: Border(top: BorderSide(color: colors.outline)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -294,37 +306,41 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _sendQuestion(),
                       decoration: const InputDecoration(
-                        hintText: 'Ask a question about the lessons...',
+                        hintText: 'Ask about this course...',
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 14,
-                          vertical: 12,
+                          vertical: 11,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    height: 48,
-                    width: 48,
-                    child: IconButton.filled(
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.amber,
-                        foregroundColor: const Color(0xFF1A1205),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadii.md),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: AppColors.primary,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _isSending ? null : _sendQuestion,
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(
+                          child: _isSending
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: AppColors.onPrimary,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.arrow_upward_rounded,
+                                  size: 20,
+                                  color: AppColors.onPrimary,
+                                ),
                         ),
                       ),
-                      onPressed: _isSending ? null : _sendQuestion,
-                      icon: _isSending
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: Color(0xFF1A1205),
-                              ),
-                            )
-                          : const Icon(Icons.send_rounded, size: 20),
                     ),
                   ),
                 ],
@@ -345,113 +361,88 @@ class _TutorTurnWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Stitch Coral Student Bubble
         Align(
           alignment: Alignment.centerRight,
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 320),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            constraints: const BoxConstraints(maxWidth: 310),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: AppColors.amber.withValues(alpha: 0.18),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-                bottomLeft: Radius.circular(16),
-                bottomRight: Radius.circular(4),
-              ),
-              border: Border.all(
-                color: AppColors.amber.withValues(alpha: 0.4),
-              ),
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(AppRadii.lg),
             ),
             child: Text(
               message.question,
-              style: textTheme.bodyLarge,
+              style: textTheme.bodyMedium?.copyWith(color: AppColors.onPrimary),
             ),
           ),
         ),
         const SizedBox(height: 10),
+
+        // Stitch Grounded AI Tutor Card
         Align(
           alignment: Alignment.centerLeft,
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 360),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceElevated,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-                bottomRight: Radius.circular(16),
-                bottomLeft: Radius.circular(4),
-              ),
-              border: Border.all(
-                color: message.escalated
-                    ? AppColors.coral.withValues(alpha: 0.5)
-                    : AppColors.aiViolet.withValues(alpha: 0.35),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 15,
-                      color: AppColors.aiViolet,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'AI Tutor',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.aiViolet,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    if (message.escalated)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.coral.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'Escalated to Creator',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.coral,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 10,
+                    Row(
+                      children: [
+                        if (message.escalated)
+                          const StudioPillBadge(
+                            label: 'Escalated to Creator',
+                            variant: StudioBadgeVariant.ai,
+                            icon: Icons.support_agent_rounded,
+                          )
+                        else
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.smart_toy_rounded,
+                                size: 15,
+                                color: colors.onAiSurface,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'AI Course Tutor',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: colors.onAiSurface,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SelectableText(
+                      message.answer,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurface,
                       ),
+                    ),
+                    if (message.citedLessonTitle?.trim().isNotEmpty == true) ...[
+                      const SizedBox(height: 12),
+                      Divider(color: colors.outline),
+                      const SizedBox(height: 8),
+                      StudioPillBadge(
+                        label: message.citedLessonTitle!,
+                        variant: StudioBadgeVariant.ai,
+                        icon: Icons.play_circle_outline_rounded,
+                      ),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 8),
-                SelectableText(
-                  message.answer,
-                  style: textTheme.bodyLarge,
-                ),
-                if (message.citedLessonTitle?.trim().isNotEmpty == true) ...[
-                  const SizedBox(height: 10),
-                  Chip(
-                    avatar: const Icon(
-                      Icons.menu_book_rounded,
-                      size: 15,
-                      color: AppColors.amber,
-                    ),
-                    label: Text(
-                      'Cited: ${message.citedLessonTitle!}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ),

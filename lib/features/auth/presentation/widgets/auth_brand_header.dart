@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 
-/// Studio brand lockup used across Auth screens.
+/// Studio brand lockup with live Sun/Moon theme toggle used across Auth screens.
 class AuthBrandHeader extends StatelessWidget {
   const AuthBrandHeader({
     super.key,
@@ -17,6 +18,7 @@ class AuthBrandHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -27,19 +29,12 @@ class AuthBrandHeader extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                gradient: AppColors.brandGradient,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.amber.withValues(alpha: 0.25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(AppRadii.md),
               ),
               child: const Icon(
                 Icons.play_lesson_rounded,
-                color: Color(0xFF1A1205),
+                color: AppColors.onPrimary,
                 size: 24,
               ),
             ),
@@ -58,17 +53,20 @@ class AuthBrandHeader extends StatelessWidget {
                   Text(
                     'AI-Powered Studio for Pakistani Creators',
                     style: textTheme.bodySmall?.copyWith(
-                      color: AppColors.amber,
+                      color: colors.onCoralSurface,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
+            const ThemeToggleButton(),
           ],
         ),
-        const SizedBox(height: 28),
-        Text(title, style: textTheme.headlineMedium),
-        const SizedBox(height: 8),
+        const SizedBox(height: 24),
+        Text(title, style: textTheme.headlineLarge),
+        const SizedBox(height: 6),
         Text(subtitle, style: textTheme.bodyMedium),
       ],
     );
@@ -82,32 +80,31 @@ class SupabaseConfigBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (EnvConfig.isConfigured) return const SizedBox.shrink();
+    final colors = context.studioColors;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.1),
+        color: colors.coralSurface,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(
-          color: AppColors.warning.withValues(alpha: 0.45),
-        ),
+        border: Border.all(color: colors.outline),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.info_outline_rounded,
-            color: AppColors.warning,
+            color: colors.onCoralSurface,
             size: 20,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Supabase environment keys are not set. Pass SUPABASE_URL and '
-              'SUPABASE_ANON_KEY via --dart-define-from-file=.env to enable live auth.',
+              'SUPABASE_ANON_KEY via --dart-define to enable live auth.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: colors.onCoralSurface,
                   ),
             ),
           ),

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/studio_ui_components.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../domain/quiz_models.dart';
 import 'student_extras_providers.dart';
 
@@ -50,23 +52,23 @@ class _QuizTakerScreenState extends ConsumerState<QuizTakerScreen> {
       setState(() => _result = evaluated);
     } on AppException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError(error.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Failed to submit quiz attempt.'),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError('Failed to submit quiz attempt.');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  void _showError(String message) {
+    final colors = context.studioColors;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: TextStyle(color: colors.onErrorSurface)),
+        backgroundColor: colors.errorSurface,
+      ),
+    );
   }
 
   void _retry() {
@@ -80,13 +82,26 @@ class _QuizTakerScreenState extends ConsumerState<QuizTakerScreen> {
   Widget build(BuildContext context) {
     final quizAsync = ref.watch(lessonQuizProvider(widget.lessonId));
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Lesson Quiz')),
+      appBar: AppBar(
+        title: const Text('Lesson Quiz'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: colors.outline),
+        ),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: ThemeToggleButton(),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: quizAsync.when(
           loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.amber),
+            child: CircularProgressIndicator(color: AppColors.primary),
           ),
           error: (error, _) => Center(
             child: Padding(
@@ -94,9 +109,9 @@ class _QuizTakerScreenState extends ConsumerState<QuizTakerScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
-                    color: AppColors.error,
+                    color: colors.onErrorSurface,
                     size: 42,
                   ),
                   const SizedBox(height: 12),
@@ -124,15 +139,15 @@ class _QuizTakerScreenState extends ConsumerState<QuizTakerScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.quiz_outlined,
                         size: 50,
-                        color: AppColors.textMuted,
+                        color: colors.onSurfaceMuted,
                       ),
                       const SizedBox(height: 12),
                       Text(
                         'No published quiz yet',
-                        style: textTheme.titleLarge,
+                        style: textTheme.headlineMedium,
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -151,48 +166,46 @@ class _QuizTakerScreenState extends ConsumerState<QuizTakerScreen> {
                     const <QuizAttempt>[];
 
             return ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               children: [
                 if (_result != null) ...[
-                  _ScoreBanner(
-                    result: _result!,
-                    onRetry: _retry,
-                  ),
-                  const SizedBox(height: 20),
+                  _ScoreBanner(result: _result!, onRetry: _retry),
+                  const SizedBox(height: 16),
                 ] else if (attempts.isNotEmpty) ...[
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.history_rounded,
-                          size: 18,
-                          color: AppColors.amber,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Last attempt: ${attempts.first.score}/${attempts.first.total} (${attempts.first.percentage}%)',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.textPrimary,
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.history_rounded,
+                            size: 18,
+                            color: colors.onCoralSurface,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Last attempt: ${attempts.first.score}/${attempts.first.total} (${attempts.first.percentage}%)',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colors.onSurface,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
+                  const SizedBox(height: 14),
                 ],
                 for (var qIndex = 0; qIndex < quiz.questions.length; qIndex++)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.only(bottom: 14),
                     child: _QuestionCard(
                       index: qIndex,
+                      total: quiz.questions.length,
                       question: quiz.questions[qIndex],
                       selectedOption: _selectedOptions[qIndex],
                       submitted: _result != null,
@@ -210,14 +223,17 @@ class _QuizTakerScreenState extends ConsumerState<QuizTakerScreen> {
                     onPressed: _isSubmitting ? null : () => _submitQuiz(quiz),
                     icon: _isSubmitting
                         ? const SizedBox(
-                            width: 20,
-                            height: 20,
+                            width: 18,
+                            height: 18,
                             child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Color(0xFF1A1205),
+                              strokeWidth: 2.2,
+                              color: AppColors.onPrimary,
                             ),
                           )
-                        : const Icon(Icons.check_circle_outline_rounded),
+                        : const Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 19,
+                          ),
                     label: Text(
                       _isSubmitting ? 'Submitting...' : 'Submit Quiz',
                     ),
@@ -243,14 +259,16 @@ class _ScoreBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final accent = result.passed ? AppColors.success : AppColors.coral;
+    final colors = context.studioColors;
+    final bg = result.passed ? colors.successSurface : colors.coralSurface;
+    final fg = result.passed ? colors.onSuccessSurface : colors.onCoralSurface;
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.14),
+        color: bg,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: accent.withValues(alpha: 0.5)),
+        border: Border.all(color: colors.outline),
       ),
       child: Column(
         children: [
@@ -258,13 +276,16 @@ class _ScoreBanner extends StatelessWidget {
             result.passed
                 ? Icons.emoji_events_rounded
                 : Icons.replay_circle_filled_rounded,
-            color: accent,
+            color: fg,
             size: 40,
           ),
           const SizedBox(height: 10),
           Text(
             '${result.score} / ${result.total} (${result.percentage}%)',
-            style: textTheme.headlineMedium?.copyWith(color: accent),
+            style: textTheme.headlineLarge?.copyWith(
+              color: fg,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -272,7 +293,7 @@ class _ScoreBanner extends StatelessWidget {
                 ? 'Great job! Review the explanations below.'
                 : 'Keep practicing! Review the answers below and retry.',
             textAlign: TextAlign.center,
-            style: textTheme.bodyMedium,
+            style: textTheme.bodyMedium?.copyWith(color: fg),
           ),
           const SizedBox(height: 14),
           OutlinedButton.icon(
@@ -289,6 +310,7 @@ class _ScoreBanner extends StatelessWidget {
 class _QuestionCard extends StatelessWidget {
   const _QuestionCard({
     required this.index,
+    required this.total,
     required this.question,
     required this.selectedOption,
     required this.submitted,
@@ -296,6 +318,7 @@ class _QuestionCard extends StatelessWidget {
   });
 
   final int index;
+  final int total;
   final dynamic question;
   final int? selectedOption;
   final bool submitted;
@@ -304,6 +327,7 @@ class _QuestionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
     final options = question.options as List<String>;
     final correctIndex = question.correctIndex as int;
     final explanation = question.explanation as String;
@@ -314,14 +338,22 @@ class _QuestionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Question ${index + 1}',
-              style: textTheme.bodySmall?.copyWith(
-                color: AppColors.amber,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Question ${index + 1}',
+                  style: textTheme.labelMedium?.copyWith(
+                    color: colors.onCoralSurface,
+                  ),
+                ),
+                StudioPillBadge(
+                  label: '${index + 1} / $total',
+                  variant: StudioBadgeVariant.ai,
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(question.question as String, style: textTheme.titleMedium),
             const SizedBox(height: 14),
             for (var i = 0; i < options.length; i++) ...[
@@ -340,13 +372,13 @@ class _QuestionCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
+                  color: colors.surfaceElevated,
                   borderRadius: BorderRadius.circular(AppRadii.sm),
                 ),
                 child: Text(
                   'Explanation: $explanation',
                   style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: colors.onSurface,
                   ),
                 ),
               ),
@@ -375,26 +407,32 @@ class _OptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color borderColor = AppColors.border;
-    Color fillColor = AppColors.surfaceElevated;
+    final colors = context.studioColors;
+
+    Color borderColor = colors.outline;
+    Color fillColor = colors.surfaceElevated;
+    Color textColor = colors.onSurface;
     IconData icon = Icons.radio_button_unchecked_rounded;
-    Color iconColor = AppColors.textMuted;
+    Color iconColor = colors.onSurfaceMuted;
 
     if (isCorrect) {
       borderColor = AppColors.success;
-      fillColor = AppColors.success.withValues(alpha: 0.14);
+      fillColor = colors.successSurface;
+      textColor = colors.onSuccessSurface;
       icon = Icons.check_circle_rounded;
-      iconColor = AppColors.success;
+      iconColor = colors.onSuccessSurface;
     } else if (isWrongSelection) {
       borderColor = AppColors.error;
-      fillColor = AppColors.error.withValues(alpha: 0.14);
+      fillColor = colors.errorSurface;
+      textColor = colors.onErrorSurface;
       icon = Icons.cancel_rounded;
-      iconColor = AppColors.error;
+      iconColor = colors.onErrorSurface;
     } else if (isSelected) {
-      borderColor = AppColors.amber;
-      fillColor = AppColors.amber.withValues(alpha: 0.14);
+      borderColor = AppColors.primary;
+      fillColor = colors.coralSurface;
+      textColor = colors.onCoralSurface;
       icon = Icons.radio_button_checked_rounded;
-      iconColor = AppColors.amber;
+      iconColor = AppColors.primary;
     }
 
     return InkWell(
@@ -414,7 +452,10 @@ class _OptionTile extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: Theme.of(context).textTheme.bodyLarge,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: textColor),
               ),
             ),
           ],

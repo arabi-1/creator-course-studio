@@ -8,11 +8,14 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/floating_coral_nav_bar.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../agents/presentation/ai_service_providers.dart';
 import '../../agents/presentation/approval_inbox_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../courses/domain/lesson.dart';
 import '../../courses/presentation/courses_providers.dart';
+import '../../dashboard/domain/dashboard_models.dart';
 import '../../dashboard/presentation/dashboard_providers.dart';
 import '../../dashboard/presentation/widgets/plan_upgrade_sheet.dart';
 import '../domain/ai_studio_models.dart';
@@ -71,7 +74,6 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
             topicOrTranscript: input,
           );
 
-      // Sync quota bars & Approval Inbox badge immediately.
       await ref.read(authControllerProvider.notifier).refreshProfile();
       ref.invalidate(approvalInboxProvider);
       ref.invalidate(creatorAnalyticsProvider);
@@ -97,12 +99,16 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
   }
 
   void _showSnack(String message, {bool isError = false}) {
+    final colors = context.studioColors;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: isError
-            ? AppColors.error.withValues(alpha: 0.92)
-            : AppColors.surfaceElevated,
+        content: Text(
+          message,
+          style: TextStyle(
+            color: isError ? colors.onErrorSurface : colors.onHeroSurface,
+          ),
+        ),
+        backgroundColor: isError ? colors.errorSurface : colors.heroSurface,
       ),
     );
   }
@@ -111,7 +117,10 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
   Widget build(BuildContext context) {
     final coursesAsync = ref.watch(creatorCoursesProvider);
     final profile = ref.watch(authControllerProvider).valueOrNull;
+    final analytics = ref.watch(creatorAnalyticsProvider).valueOrNull ??
+        CreatorAnalytics.empty;
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     final courses = coursesAsync.valueOrNull ?? const [];
     if (_selectedCourseId == null && courses.isNotEmpty) {
@@ -121,7 +130,8 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
     final courseDetailAsync = _selectedCourseId != null
         ? ref.watch(courseDetailProvider(_selectedCourseId!))
         : null;
-    final lessons = courseDetailAsync?.valueOrNull?.allLessons ?? const <Lesson>[];
+    final lessons =
+        courseDetailAsync?.valueOrNull?.allLessons ?? const <Lesson>[];
 
     Lesson? selectedLesson;
     if (_selectedLessonId != null) {
@@ -137,92 +147,85 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
     final aiLimit = profile?.plan.maxAiGenerationsPerMonth ?? 3;
 
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(
         title: const Text('Generative AI Studio'),
-        actions: [
-          TextButton.icon(
-            onPressed: () =>
-                context.push('${AppRoutes.creatorDashboard}/inbox'),
-            icon: const Icon(Icons.inbox_rounded, size: 18),
-            label: const Text('Inbox'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: colors.outline),
+        ),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: ThemeToggleButton(),
           ),
         ],
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.aiViolet.withValues(alpha: 0.2),
-                    AppColors.amber.withValues(alpha: 0.12),
+            Card(
+              color: colors.aiSurface,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.aiViolet.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                      ),
+                      child: Icon(
+                        Icons.auto_fix_high_rounded,
+                        color: colors.onAiSurface,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Gemini 2.5 Studio',
+                            style: textTheme.titleMedium?.copyWith(
+                              color: colors.onAiSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Quota: $aiUsed / $aiLimit runs (${profile?.plan.label ?? 'Free'} plan). All outputs queue in Approval Inbox.',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colors.onAiSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(AppRadii.lg),
-                border: Border.all(
-                  color: AppColors.aiViolet.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.aiViolet.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.auto_fix_high_rounded,
-                      color: AppColors.aiViolet,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Gemini 2.5 Studio', style: textTheme.titleMedium),
-                        const SizedBox(height: 2),
-                        Text(
-                          'AI Quota: $aiUsed / $aiLimit used this month (${profile?.plan.label ?? 'Free'} plan). All outputs queue in Approval Inbox first.',
-                          style: textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ),
             ),
             if (_quotaWarning != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Card(
-                color: AppColors.warning.withValues(alpha: 0.12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  side: BorderSide(
-                    color: AppColors.warning.withValues(alpha: 0.45),
-                  ),
-                ),
+                color: colors.coralSurface,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.warning_amber_rounded,
-                        color: AppColors.warning,
+                        color: colors.onCoralSurface,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _quotaWarning!,
                           style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.textPrimary,
+                            color: colors.onCoralSurface,
                           ),
                         ),
                       ),
@@ -235,12 +238,12 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             if (coursesAsync.isLoading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
                 child: Center(
-                  child: CircularProgressIndicator(color: AppColors.amber),
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 ),
               )
             else if (coursesAsync.hasError)
@@ -249,9 +252,9 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.error_outline_rounded,
-                        color: AppColors.error,
+                        color: colors.onErrorSurface,
                         size: 36,
                       ),
                       const SizedBox(height: 10),
@@ -285,143 +288,172 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
                 ),
               )
             else ...[
-              Text('1. Target Course & Optional Lesson',
-                  style: textTheme.titleSmall),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedCourseId,
-                decoration: const InputDecoration(
-                  labelText: 'Course',
-                  prefixIcon: Icon(Icons.video_library_outlined),
-                ),
-                items: [
-                  for (final course in courses)
-                    DropdownMenuItem(
-                      value: course.id,
-                      child: Text(
-                        course.title,
-                        overflow: TextOverflow.ellipsis,
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '1. Target Course & Optional Lesson',
+                        style: textTheme.titleSmall,
                       ),
-                    ),
-                ],
-                onChanged: _isGenerating
-                    ? null
-                    : (value) {
-                        setState(() {
-                          _selectedCourseId = value;
-                          _selectedLessonId = null;
-                        });
-                      },
-              ),
-              if (lessons.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String?>(
-                  initialValue: _selectedLessonId,
-                  decoration: const InputDecoration(
-                    labelText: 'Lesson (optional — required to auto-apply summary/quiz)',
-                    prefixIcon: Icon(Icons.play_lesson_outlined),
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Course-level (no specific lesson)'),
-                    ),
-                    for (final lesson in lessons)
-                      DropdownMenuItem<String?>(
-                        value: lesson.id,
-                        child: Text(
-                          lesson.title,
-                          overflow: TextOverflow.ellipsis,
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        initialValue: _selectedCourseId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Course',
+                          prefixIcon: Icon(Icons.video_library_outlined),
                         ),
+                        items: [
+                          for (final course in courses)
+                            DropdownMenuItem(
+                              value: course.id,
+                              child: Text(
+                                course.title,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: _isGenerating
+                            ? null
+                            : (value) {
+                                setState(() {
+                                  _selectedCourseId = value;
+                                  _selectedLessonId = null;
+                                });
+                              },
                       ),
-                  ],
-                  onChanged: _isGenerating
-                      ? null
-                      : (value) => setState(() => _selectedLessonId = value),
-                ),
-              ],
-              if (selectedLesson?.transcript?.trim().isNotEmpty == true) ...[
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ActionChip(
-                    avatar: const Icon(
-                      Icons.description_outlined,
-                      size: 16,
-                      color: AppColors.aiViolet,
-                    ),
-                    label: const Text('Load Lesson Transcript'),
-                    onPressed: _isGenerating
-                        ? null
-                        : () {
-                            _inputController.text =
-                                selectedLesson!.transcript!.trim();
+                      if (lessons.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String?>(
+                          initialValue: _selectedLessonId,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Lesson (optional)',
+                            prefixIcon: Icon(Icons.play_lesson_outlined),
+                          ),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('Course-level (no specific lesson)'),
+                            ),
+                            for (final lesson in lessons)
+                              DropdownMenuItem<String?>(
+                                value: lesson.id,
+                                child: Text(
+                                  lesson.title,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: _isGenerating
+                              ? null
+                              : (value) =>
+                                  setState(() => _selectedLessonId = value),
+                        ),
+                      ],
+                      if (selectedLesson?.transcript?.trim().isNotEmpty ==
+                          true) ...[
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: ActionChip(
+                            avatar: Icon(
+                              Icons.description_outlined,
+                              size: 16,
+                              color: colors.onAiSurface,
+                            ),
+                            label: const Text('Load Lesson Transcript'),
+                            onPressed: _isGenerating
+                                ? null
+                                : () {
+                                    _inputController.text =
+                                        selectedLesson!.transcript!.trim();
+                                  },
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      Text(
+                        '2. Choose Generation Mode',
+                        style: textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final mode in GenAiStudioMode.values)
+                            ChoiceChip(
+                              label: Text(mode.label),
+                              selected: _selectedMode == mode,
+                              selectedColor: colors.aiSurface,
+                              labelStyle: TextStyle(
+                                color: _selectedMode == mode
+                                    ? colors.onAiSurface
+                                    : colors.onSurface,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              onSelected: _isGenerating
+                                  ? null
+                                  : (_) =>
+                                      setState(() => _selectedMode = mode),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        '3. Topic Brief or Lesson Transcript',
+                        style: textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _inputController,
+                        enabled: !_isGenerating,
+                        maxLines: 5,
+                        decoration: InputDecoration(
+                          hintText: switch (_selectedMode) {
+                            GenAiStudioMode.outline =>
+                              'Describe your course topic, target Pakistani audience, and outcomes...',
+                            GenAiStudioMode.summary =>
+                              'Paste the lesson transcript or key talking points to summarize...',
+                            GenAiStudioMode.quiz =>
+                              'Paste the lesson transcript to generate 3-5 MCQs...',
+                            GenAiStudioMode.promoCaption =>
+                              'Describe the course hook, PKR price, and invite code to craft social copy...',
                           },
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              Text('2. Choose Generation Mode', style: textTheme.titleSmall),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final mode in GenAiStudioMode.values)
-                    ChoiceChip(
-                      label: Text(mode.label),
-                      selected: _selectedMode == mode,
-                      selectedColor: AppColors.aiViolet.withValues(alpha: 0.25),
-                      onSelected: _isGenerating
-                          ? null
-                          : (_) => setState(() => _selectedMode = mode),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Text('3. Topic Brief or Lesson Transcript',
-                  style: textTheme.titleSmall),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _inputController,
-                enabled: !_isGenerating,
-                maxLines: 6,
-                decoration: InputDecoration(
-                  hintText: switch (_selectedMode) {
-                    GenAiStudioMode.outline =>
-                      'Describe your course topic, target Pakistani audience, and outcomes...',
-                    GenAiStudioMode.summary =>
-                      'Paste the lesson transcript or key talking points to summarize...',
-                    GenAiStudioMode.quiz =>
-                      'Paste the lesson transcript to generate 3-5 MCQs...',
-                    GenAiStudioMode.promoCaption =>
-                      'Describe the course hook, PKR price, and invite code to craft social copy...',
-                  },
-                  alignLabelWithHint: true,
-                ),
-              ),
-              const SizedBox(height: 18),
-              ElevatedButton.icon(
-                onPressed: _isGenerating ? null : _generate,
-                icon: _isGenerating
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: Color(0xFF1A1205),
+                          alignLabelWithHint: true,
                         ),
-                      )
-                    : const Icon(Icons.auto_awesome_rounded),
-                label: Text(
-                  _isGenerating
-                      ? 'Generating ${_selectedMode.label}...'
-                      : 'Generate ${_selectedMode.label}',
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _isGenerating ? null : _generate,
+                        icon: _isGenerating
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: AppColors.onPrimary,
+                                ),
+                              )
+                            : const Icon(Icons.auto_awesome_rounded, size: 19),
+                        label: Text(
+                          _isGenerating
+                              ? 'Generating ${_selectedMode.label}...'
+                              : 'Generate ${_selectedMode.label}',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
             if (_lastResult != null) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               _GeneratedDraftCard(
                 result: _lastResult!,
                 onOpenInbox: () =>
@@ -430,6 +462,42 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
             ],
           ],
         ),
+      ),
+      bottomNavigationBar: FloatingCoralNavBar(
+        currentIndex: 2,
+        items: [
+          FloatingNavItem(
+            label: 'Studio',
+            icon: Icons.dashboard_outlined,
+            activeIcon: Icons.dashboard_rounded,
+            onTap: () => context.go(AppRoutes.creatorDashboard),
+          ),
+          FloatingNavItem(
+            label: 'Builder',
+            icon: Icons.video_library_outlined,
+            activeIcon: Icons.video_library_rounded,
+            onTap: () {
+              if (courses.isNotEmpty) {
+                context.push(
+                  '${AppRoutes.creatorDashboard}/course/${courses.first.id}',
+                );
+              }
+            },
+          ),
+          FloatingNavItem(
+            label: 'AI Studio',
+            icon: Icons.auto_fix_high_outlined,
+            activeIcon: Icons.auto_fix_high_rounded,
+            onTap: () {},
+          ),
+          FloatingNavItem(
+            label: 'Inbox',
+            icon: Icons.inbox_outlined,
+            activeIcon: Icons.inbox_rounded,
+            badgeCount: analytics.pendingInboxCount,
+            onTap: () => context.push('${AppRoutes.creatorDashboard}/inbox'),
+          ),
+        ],
       ),
     );
   }
@@ -447,13 +515,10 @@ class _GeneratedDraftCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
     final prettyJson = const JsonEncoder.withIndent('  ').convert(result.draft);
 
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        side: BorderSide(color: AppColors.aiViolet.withValues(alpha: 0.45)),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -461,9 +526,9 @@ class _GeneratedDraftCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
-                  color: AppColors.success,
+                  color: colors.onSuccessSurface,
                   size: 20,
                 ),
                 const SizedBox(width: 8),
@@ -480,7 +545,9 @@ class _GeneratedDraftCard extends StatelessWidget {
                     await Clipboard.setData(ClipboardData(text: prettyJson));
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Draft copied to clipboard.')),
+                      const SnackBar(
+                        content: Text('Draft copied to clipboard.'),
+                      ),
                     );
                   },
                   icon: const Icon(Icons.copy_rounded),
@@ -491,15 +558,13 @@ class _GeneratedDraftCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
+                color: colors.surfaceElevated,
                 borderRadius: BorderRadius.circular(AppRadii.md),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: colors.outline),
               ),
               child: SelectableText(
                 _formatDraftReadable(result),
-                style: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textPrimary,
-                ),
+                style: textTheme.bodyMedium?.copyWith(color: colors.onSurface),
               ),
             ),
             const SizedBox(height: 14),

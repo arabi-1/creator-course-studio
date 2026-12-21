@@ -9,13 +9,18 @@ import 'package:video_player/video_player.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/studio_ui_components.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../domain/course_aggregates.dart';
 import '../domain/lesson.dart';
 import '../domain/lesson_progress.dart';
 import 'courses_providers.dart';
 
-/// Student Course Detail & Video Player screen with saved playback resume,
-/// periodic progress persistence, completion tracking, and module/lesson list.
+enum _PlayerTab { modules, summary, quiz }
+
+/// Student Video Course Player screen matching Stitch: 16:9 Chewie video,
+/// Course Progress bar, Ask AI Tutor / Take Quiz pill buttons, Segmented Tabs,
+/// and collapsible Module Accordions with coral lesson icons.
 class CoursePlayerScreen extends ConsumerStatefulWidget {
   const CoursePlayerScreen({
     super.key,
@@ -30,6 +35,7 @@ class CoursePlayerScreen extends ConsumerStatefulWidget {
 
 class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
   String? _activeLessonId;
+  _PlayerTab _activeTab = _PlayerTab.modules;
   VideoPlayerController? _videoController;
   ChewieController? _chewieController;
   Timer? _progressTimer;
@@ -101,12 +107,12 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
         allowFullScreen: true,
         allowMuting: true,
         materialProgressColors: ChewieProgressColors(
-          playedColor: AppColors.amber,
-          handleColor: AppColors.coral,
-          bufferedColor: AppColors.surfaceHighlight,
-          backgroundColor: AppColors.border,
+          playedColor: AppColors.primary,
+          handleColor: AppColors.primary,
+          bufferedColor: AppColors.darkSurfaceElevated,
+          backgroundColor: AppColors.darkOutline,
         ),
-        placeholder: Container(color: Colors.black),
+        placeholder: Container(color: AppColors.darkBackground),
       );
 
       videoController.addListener(_onVideoTick);
@@ -230,10 +236,14 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
       );
     } on AppException catch (error) {
       if (!mounted) return;
+      final colors = context.studioColors;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
+          content: Text(
+            error.message,
+            style: TextStyle(color: colors.onErrorSurface),
+          ),
+          backgroundColor: colors.errorSurface,
         ),
       );
     }
@@ -257,14 +267,55 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
     final progressAsync =
         ref.watch(courseLessonProgressProvider(widget.courseId));
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
+
+    final detail = detailAsync.valueOrNull;
+    final allLessons = detail?.allLessons ?? const <Lesson>[];
+    Lesson? activeLesson;
+    if (_activeLessonId != null) {
+      for (final lesson in allLessons) {
+        if (lesson.id == _activeLessonId) {
+          activeLesson = lesson;
+          break;
+        }
+      }
+    }
+    activeLesson ??= allLessons.isNotEmpty ? allLessons.first : null;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(detailAsync.valueOrNull?.course.title ?? 'Course Player'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              detail?.course.title ?? 'Course Player',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.headlineSmall,
+            ),
+            if (activeLesson != null)
+              Text(
+                activeLesson.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodySmall,
+              ),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: colors.outline),
+        ),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: ThemeToggleButton(),
+          ),
+        ],
       ),
       body: detailAsync.when(
         loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.amber),
+          child: CircularProgressIndicator(color: AppColors.primary),
         ),
         error: (error, _) => Center(
           child: Padding(
@@ -272,9 +323,9 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.error_outline_rounded,
-                  color: AppColors.error,
+                  color: colors.onErrorSurface,
                   size: 44,
                 ),
                 const SizedBox(height: 12),
@@ -296,13 +347,13 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
             ),
           ),
         ),
-        data: (detail) {
+        data: (courseDetail) {
           final progressMap =
               progressAsync.valueOrNull ?? const <String, LessonProgress>{};
-          final allLessons = detail.allLessons;
+          final lessons = courseDetail.allLessons;
 
-          if (_activeLessonId == null && allLessons.isNotEmpty) {
-            final initial = _resolveInitialLesson(detail, progressMap);
+          if (_activeLessonId == null && lessons.isNotEmpty) {
+            final initial = _resolveInitialLesson(courseDetail, progressMap);
             if (initial != null) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted && _activeLessonId == null) {
@@ -312,148 +363,183 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
             }
           }
 
-          Lesson? activeLesson;
-          if (_activeLessonId != null) {
-            for (final lesson in allLessons) {
-              if (lesson.id == _activeLessonId) {
-                activeLesson = lesson;
-                break;
-              }
-            }
-          }
-          activeLesson ??= allLessons.isNotEmpty ? allLessons.first : null;
-
-          final completedCount = allLessons
+          final currentLesson = activeLesson;
+          final completedCount = lessons
               .where((l) => progressMap[l.id]?.completed == true)
               .length;
+          final progressRatio = lessons.isEmpty
+              ? 0.0
+              : (completedCount / lessons.length).clamp(0.0, 1.0);
+          final progressPercent = (progressRatio * 100).round();
 
           return Column(
             children: [
-              _buildVideoSurface(activeLesson, progressMap),
+              _buildVideoSurface(currentLesson, progressMap),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(16),
                   children: [
-                    if (activeLesson != null) ...[
-                      _ActiveLessonHeader(
-                        lesson: activeLesson,
-                        progress: progressMap[activeLesson.id],
-                        onToggleComplete: () => _toggleManualComplete(
-                          activeLesson!,
-                          progressMap[activeLesson.id],
+                    // Course Progress Bar
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Course Progress', style: textTheme.labelMedium),
+                        Text(
+                          '$progressPercent% complete',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colors.onCoralSurface,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadii.full),
+                      child: LinearProgressIndicator(
+                        value: progressRatio,
+                        minHeight: 8,
+                        backgroundColor: colors.surfaceElevated,
+                        color: AppColors.primary,
                       ),
-                      const SizedBox(height: 12),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Stitch 2-col Pill Buttons: Ask AI Tutor & Take Quiz
+                    if (currentLesson != null) ...[
                       Row(
                         children: [
                           Expanded(
-                            child: FilledButton.tonalIcon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor:
-                                    AppColors.aiViolet.withValues(alpha: 0.2),
-                                foregroundColor: AppColors.textPrimary,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: colors.aiSurface,
+                                foregroundColor: colors.onAiSurface,
+                                side: BorderSide(color: colors.outline),
                                 minimumSize: const Size(0, 44),
                               ),
                               onPressed: () => context.push(
                                 '${AppRoutes.studentDashboard}/course/${widget.courseId}/tutor',
                               ),
-                              icon: const Icon(
-                                Icons.psychology_alt_rounded,
-                                size: 18,
-                                color: AppColors.aiViolet,
-                              ),
+                              icon: const Icon(Icons.smart_toy_rounded, size: 18),
                               label: const Text('Ask AI Tutor'),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
                                 minimumSize: const Size(0, 44),
                               ),
                               onPressed: () => context.push(
-                                '${AppRoutes.studentDashboard}/lesson/${activeLesson!.id}/quiz',
+                                '${AppRoutes.studentDashboard}/lesson/${currentLesson.id}/quiz',
                               ),
-                              icon: const Icon(
-                                Icons.quiz_outlined,
-                                size: 18,
-                                color: AppColors.amber,
-                              ),
+                              icon: const Icon(Icons.quiz_outlined, size: 18),
                               label: const Text('Take Quiz'),
                             ),
                           ),
                         ],
                       ),
-                      if (activeLesson.summary?.trim().isNotEmpty == true) ...[
-                        const SizedBox(height: 14),
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.summarize_outlined,
-                                      size: 18,
-                                      color: AppColors.amber,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Lesson Summary',
-                                      style: textTheme.titleSmall,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  activeLesson.summary!,
-                                  style: textTheme.bodyMedium,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 14),
+
+                      // Segmented Pill Tabs: Modules | Summary | Quiz
+                      StudioSegmentedTabs<_PlayerTab>(
+                        selected: _activeTab,
+                        usePrimaryActiveInLight: true,
+                        options: const [
+                          (_PlayerTab.modules, 'Modules'),
+                          (_PlayerTab.summary, 'Summary'),
+                          (_PlayerTab.quiz, 'Quiz'),
+                        ],
+                        onChanged: (tab) => setState(() => _activeTab = tab),
+                      ),
+                      const SizedBox(height: 14),
                     ],
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Course Curriculum', style: textTheme.titleMedium),
-                        Text(
-                          '$completedCount/${allLessons.length} done',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.amber,
-                            fontWeight: FontWeight.w600,
-                          ),
+
+                    if (_activeTab == _PlayerTab.summary &&
+                        currentLesson != null) ...[
+                      _LessonSummaryCard(
+                        lesson: currentLesson,
+                        progress: progressMap[currentLesson.id],
+                        onToggleComplete: () => _toggleManualComplete(
+                          currentLesson,
+                          progressMap[currentLesson.id],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (detail.modules.isEmpty || allLessons.isEmpty)
+                      ),
+                    ] else if (_activeTab == _PlayerTab.quiz &&
+                        currentLesson != null) ...[
                       Card(
                         child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Text(
-                            'No published lessons are available in this course yet.',
-                            style: textTheme.bodyMedium,
-                            textAlign: TextAlign.center,
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Lesson Knowledge Check',
+                                    style: textTheme.titleMedium,
+                                  ),
+                                  const StudioPillBadge(
+                                    label: 'MCQ Quiz',
+                                    variant: StudioBadgeVariant.ai,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Test your understanding of "${currentLesson.title}" and record your score.',
+                                style: textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 14),
+                              ElevatedButton.icon(
+                                onPressed: () => context.push(
+                                  '${AppRoutes.studentDashboard}/lesson/${currentLesson.id}/quiz',
+                                ),
+                                icon: const Icon(Icons.quiz_rounded, size: 18),
+                                label: const Text('Launch Lesson Quiz'),
+                              ),
+                            ],
                           ),
                         ),
-                      )
-                    else
-                      for (final moduleEntry in detail.modules) ...[
-                        _CurriculumModuleSection(
-                          entry: moduleEntry,
-                          activeLessonId: activeLesson?.id,
-                          progressMap: progressMap,
-                          onSelectLesson: (lesson) =>
-                              _selectLesson(lesson, progressMap),
+                      ),
+                    ] else ...[
+                      if (currentLesson != null) ...[
+                        _LessonSummaryCard(
+                          lesson: currentLesson,
+                          progress: progressMap[currentLesson.id],
+                          onToggleComplete: () => _toggleManualComplete(
+                            currentLesson,
+                            progressMap[currentLesson.id],
+                          ),
                         ),
                         const SizedBox(height: 14),
                       ],
+                      if (courseDetail.modules.isEmpty || lessons.isEmpty)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Text(
+                              'No published lessons are available in this course yet.',
+                              style: textTheme.bodyMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                      else
+                        for (var i = 0; i < courseDetail.modules.length; i++) ...[
+                          _CurriculumModuleAccordion(
+                            initiallyExpanded: i == 0,
+                            entry: courseDetail.modules[i],
+                            activeLessonId: currentLesson?.id,
+                            progressMap: progressMap,
+                            onSelectLesson: (lesson) =>
+                                _selectLesson(lesson, progressMap),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                    ],
                   ],
                 ),
               ),
@@ -471,10 +557,10 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
     return AspectRatio(
       aspectRatio: 16 / 9,
       child: Container(
-        color: Colors.black,
+        color: AppColors.darkBackground,
         alignment: Alignment.center,
         child: _isInitializingPlayer
-            ? const CircularProgressIndicator(color: AppColors.amber)
+            ? const CircularProgressIndicator(color: AppColors.primary)
             : _playerError != null
                 ? Padding(
                     padding: const EdgeInsets.all(20),
@@ -483,14 +569,17 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                       children: [
                         const Icon(
                           Icons.wifi_off_rounded,
-                          color: AppColors.coral,
+                          color: AppColors.primary,
                           size: 34,
                         ),
                         const SizedBox(height: 8),
                         Text(
                           _playerError!,
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodySmall,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: AppColors.darkOnSurfaceMuted),
                         ),
                         if (activeLesson != null) ...[
                           const SizedBox(height: 10),
@@ -514,7 +603,7 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                         children: [
                           const Icon(
                             Icons.videocam_off_outlined,
-                            color: AppColors.textMuted,
+                            color: AppColors.darkOnSurfaceMuted,
                             size: 38,
                           ),
                           const SizedBox(height: 8),
@@ -522,7 +611,10 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                             activeLesson == null
                                 ? 'Select a lesson to start watching'
                                 : 'No video attached to this lesson yet',
-                            style: Theme.of(context).textTheme.bodySmall,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: AppColors.darkOnSurfaceMuted),
                           ),
                         ],
                       ),
@@ -531,8 +623,8 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
   }
 }
 
-class _ActiveLessonHeader extends StatelessWidget {
-  const _ActiveLessonHeader({
+class _LessonSummaryCard extends StatelessWidget {
+  const _LessonSummaryCard({
     required this.lesson,
     required this.progress,
     required this.onToggleComplete,
@@ -545,68 +637,86 @@ class _ActiveLessonHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
     final isCompleted = progress?.completed ?? false;
     final savedSec = progress?.lastPositionSeconds ?? 0;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(lesson.title, style: textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Chip(
-              avatar: const Icon(
-                Icons.timer_outlined,
-                size: 16,
-                color: AppColors.textSecondary,
-              ),
-              label: Text(lesson.formattedDuration),
-            ),
-            if (savedSec > 0 && !isCompleted)
-              Chip(
-                avatar: const Icon(
-                  Icons.history_rounded,
-                  size: 16,
-                  color: AppColors.amber,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(lesson.title, style: textTheme.titleMedium),
                 ),
-                label: Text('Saved at ${_formatSeconds(savedSec)}'),
-              ),
-            ActionChip(
-              avatar: Icon(
-                isCompleted
-                    ? Icons.check_circle_rounded
-                    : Icons.check_circle_outline_rounded,
-                size: 17,
-                color: isCompleted ? AppColors.success : AppColors.textSecondary,
-              ),
-              label: Text(isCompleted ? 'Completed' : 'Mark Complete'),
-              onPressed: onToggleComplete,
+                const SizedBox(width: 8),
+                const StudioPillBadge(
+                  label: 'AI Notes',
+                  variant: StudioBadgeVariant.ai,
+                ),
+              ],
             ),
+            const SizedBox(height: 8),
+            Text(
+              lesson.summary?.trim().isNotEmpty == true
+                  ? lesson.summary!
+                  : 'No summary published for this lesson yet.',
+              style: textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                StudioPillBadge(
+                  label: lesson.formattedDuration,
+                  variant: StudioBadgeVariant.neutral,
+                  icon: Icons.timer_outlined,
+                ),
+                if (savedSec > 0 && !isCompleted)
+                  StudioPillBadge(
+                    label:
+                        'Saved at ${savedSec ~/ 60}:${(savedSec % 60).toString().padLeft(2, '0')}',
+                    variant: StudioBadgeVariant.coral,
+                    icon: Icons.history_rounded,
+                  ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(AppRadii.full),
+                  onTap: onToggleComplete,
+                  child: StudioPillBadge(
+                    label: isCompleted ? 'Completed' : 'Mark Complete',
+                    variant: isCompleted
+                        ? StudioBadgeVariant.success
+                        : StudioBadgeVariant.neutral,
+                    icon: isCompleted
+                        ? Icons.check_circle_rounded
+                        : Icons.check_circle_outline_rounded,
+                  ),
+                ),
+              ],
+            ),
+            if (colors.outline != Colors.transparent) const SizedBox.shrink(),
           ],
         ),
-      ],
+      ),
     );
-  }
-
-  String _formatSeconds(int totalSeconds) {
-    final m = totalSeconds ~/ 60;
-    final s = totalSeconds % 60;
-    return '$m:${s.toString().padLeft(2, '0')}';
   }
 }
 
-class _CurriculumModuleSection extends StatelessWidget {
-  const _CurriculumModuleSection({
+class _CurriculumModuleAccordion extends StatelessWidget {
+  const _CurriculumModuleAccordion({
+    required this.initiallyExpanded,
     required this.entry,
     required this.activeLessonId,
     required this.progressMap,
     required this.onSelectLesson,
   });
 
+  final bool initiallyExpanded;
   final ModuleWithLessons entry;
   final String? activeLessonId;
   final Map<String, LessonProgress> progressMap;
@@ -615,15 +725,26 @@ class _CurriculumModuleSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: initiallyExpanded,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          title: Text(entry.module.title, style: textTheme.titleMedium),
+          subtitle: Text(
+            '${entry.lessons.length} ${entry.lessons.length == 1 ? 'lesson' : 'lessons'}',
+            style: textTheme.bodySmall?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
           children: [
-            Text(entry.module.title, style: textTheme.titleSmall),
-            const SizedBox(height: 10),
+            Divider(color: colors.outline),
+            const SizedBox(height: 8),
             for (final lesson in entry.lessons) ...[
               _LessonRow(
                 lesson: lesson,
@@ -656,6 +777,7 @@ class _LessonRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
     final isCompleted = progress?.completed ?? false;
     final savedSec = progress?.lastPositionSeconds ?? 0;
 
@@ -663,15 +785,11 @@ class _LessonRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadii.md),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isActive
-              ? AppColors.amber.withValues(alpha: 0.14)
-              : AppColors.surfaceElevated,
+          color: isActive ? colors.coralSurface : colors.surfaceElevated,
           borderRadius: BorderRadius.circular(AppRadii.md),
-          border: Border.all(
-            color: isActive ? AppColors.amber : AppColors.border,
-          ),
+          border: isActive ? Border.all(color: AppColors.primary) : null,
         ),
         child: Row(
           children: [
@@ -679,38 +797,33 @@ class _LessonRow extends StatelessWidget {
               isCompleted
                   ? Icons.check_circle_rounded
                   : isActive
-                      ? Icons.play_circle_fill_rounded
+                      ? Icons.play_circle_filled_rounded
                       : Icons.play_circle_outline_rounded,
-              color: isCompleted
-                  ? AppColors.success
-                  : isActive
-                      ? AppColors.amber
-                      : AppColors.textSecondary,
-              size: 24,
+              color: AppColors.primary,
+              size: 22,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    lesson.title,
-                    style: textTheme.titleSmall?.copyWith(
-                      color: isActive
-                          ? AppColors.amber
-                          : AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    isCompleted
-                        ? '${lesson.formattedDuration} • Completed'
-                        : savedSec > 0
-                            ? '${lesson.formattedDuration} • Resume at ${savedSec ~/ 60}:${(savedSec % 60).toString().padLeft(2, '0')}'
-                            : lesson.formattedDuration,
-                    style: textTheme.bodySmall,
-                  ),
-                ],
+              child: Text(
+                lesson.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: (isActive ? textTheme.labelMedium : textTheme.bodyMedium)
+                    ?.copyWith(
+                  color: isActive ? colors.onCoralSurface : colors.onSurface,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              isActive
+                  ? 'Playing'
+                  : savedSec > 0 && !isCompleted
+                      ? '${savedSec ~/ 60}:${(savedSec % 60).toString().padLeft(2, '0')}'
+                      : lesson.formattedDuration,
+              style: textTheme.labelSmall?.copyWith(
+                color: isActive ? colors.onCoralSurface : colors.onSurfaceMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
