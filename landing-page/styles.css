@@ -1,17 +1,20 @@
 :root {
-  --bg: #0e1014;
-  --surface: #161920;
-  --surface-elevated: #1e232d;
-  --border: #2b3140;
-  --amber: #f59e0b;
+  --bg: #0e171d;
+  --surface: #14212a;
+  --surface-elevated: #1e3a4c;
+  --border: #253845;
+  --amber: #ff6b4a;
   --coral: #ff6b4a;
-  --violet: #8b5cf6;
+  --teal: #1e3a4c;
+  --violet: #8b6ce8;
+  --violet-surface: rgba(139, 108, 232, 0.13);
+  --violet-ink: #beb0f4;
   --info: #38bdf8;
-  --success: #22c55e;
-  --text: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --radius-md: 14px;
+  --success: #10b981;
+  --text: #f4f6f8;
+  --text-secondary: #9fb4c2;
+  --text-muted: #7b93a3;
+  --radius-md: 12px;
   --radius-lg: 18px;
   --radius-xl: 24px;
 }
@@ -30,13 +33,13 @@ body {
   margin: 0;
   font-family: "Inter", system-ui, -apple-system, sans-serif;
   background: radial-gradient(
-      900px 500px at 15% -10%,
-      rgba(245, 158, 11, 0.12),
-      transparent 60%
+      900px 480px at 15% -10%,
+      rgba(30, 58, 76, 0.55),
+      transparent 65%
     ),
     radial-gradient(
-      700px 450px at 90% 5%,
-      rgba(139, 92, 246, 0.12),
+      680px 420px at 88% 4%,
+      rgba(255, 107, 74, 0.12),
       transparent 60%
     ),
     var(--bg);
@@ -60,8 +63,8 @@ a {
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.88em;
-  background: rgba(139, 92, 246, 0.16);
-  color: #ddd6fe;
+  background: var(--violet-surface);
+  color: var(--violet-ink);
   padding: 2px 6px;
   border-radius: 6px;
 }
@@ -77,7 +80,7 @@ code {
   top: 0;
   z-index: 20;
   backdrop-filter: blur(14px);
-  background: rgba(14, 16, 20, 0.82);
+  background: rgba(14, 23, 29, 0.88);
   border-bottom: 1px solid var(--border);
 }
 
@@ -101,11 +104,11 @@ code {
   border-radius: 11px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--amber), var(--coral));
-  color: #1a1205;
+  background: var(--coral);
+  color: #111827;
   font-weight: 800;
   font-size: 0.95rem;
-  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.25);
+  box-shadow: 0 8px 20px rgba(255, 107, 74, 0.25);
 }
 
 .brand-text {
@@ -161,19 +164,21 @@ code {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--amber), var(--coral));
-  color: #1a1205;
-  box-shadow: 0 10px 24px rgba(245, 158, 11, 0.22);
+  background: var(--coral);
+  color: #111827;
+  border-radius: 999px;
+  box-shadow: 0 10px 24px rgba(255, 107, 74, 0.24);
 }
 
 .btn-outline {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
+  border-radius: 999px;
 }
 
 .btn-outline:hover {
-  border-color: var(--amber);
+  border-color: var(--coral);
 }
 
 /* Hero */
@@ -194,9 +199,9 @@ code {
   gap: 0.5rem;
   padding: 0.4rem 0.85rem;
   border-radius: 999px;
-  background: rgba(139, 92, 246, 0.14);
-  border: 1px solid rgba(139, 92, 246, 0.35);
-  color: #ddd6fe;
+  background: var(--violet-surface);
+  border: 1px solid rgba(139, 108, 232, 0.28);
+  color: var(--violet-ink);
   font-size: 0.8rem;
   font-weight: 600;
   margin-bottom: 1.25rem;
@@ -206,7 +211,7 @@ code {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--amber);
+  background: var(--coral);
 }
 
 .hero h1 {
@@ -216,7 +221,7 @@ code {
 }
 
 .gradient-text {
-  background: linear-gradient(135deg, var(--amber), var(--coral));
+  background: linear-gradient(135deg, #ff8f73, var(--coral));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -294,13 +299,15 @@ code {
 }
 
 .badge-violet {
-  background: rgba(139, 92, 246, 0.18);
-  color: #c4b5fd;
+  background: var(--violet-surface);
+  color: var(--violet-ink);
+  border-radius: 999px;
 }
 
 .badge-amber {
-  background: rgba(245, 158, 11, 0.18);
-  color: var(--amber);
+  background: rgba(255, 107, 74, 0.16);
+  color: #ffa58f;
+  border-radius: 999px;
 }
 
 .code-pill {
@@ -361,8 +368,9 @@ code {
 }
 
 .fake-approve {
-  background: var(--amber);
-  color: #1a1205;
+  background: var(--coral);
+  color: #111827;
+  border-radius: 999px;
 }
 
 /* Sections */
@@ -371,7 +379,7 @@ code {
 }
 
 .section-alt {
-  background: rgba(22, 25, 32, 0.55);
+  background: rgba(20, 33, 42, 0.65);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
@@ -418,10 +426,10 @@ code {
 }
 
 .panel-solution {
-  border-color: rgba(245, 158, 11, 0.4);
+  border-color: rgba(255, 107, 74, 0.42);
   background: linear-gradient(
     180deg,
-    rgba(245, 158, 11, 0.07),
+    rgba(30, 58, 76, 0.55),
     var(--surface)
   );
 }
@@ -429,7 +437,7 @@ code {
 .panel-tag {
   display: inline-block;
   padding: 0.28rem 0.7rem;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 0.76rem;
   font-weight: 700;
   margin-bottom: 0.85rem;
@@ -437,12 +445,12 @@ code {
 
 .tag-coral {
   background: rgba(255, 107, 74, 0.16);
-  color: var(--coral);
+  color: #ffa58f;
 }
 
 .tag-amber {
-  background: rgba(245, 158, 11, 0.18);
-  color: var(--amber);
+  background: rgba(30, 58, 76, 0.85);
+  color: #c8dce6;
 }
 
 .panel h3 {
@@ -494,23 +502,23 @@ code {
 }
 
 .icon-violet {
-  background: rgba(139, 92, 246, 0.18);
-  color: var(--violet);
+  background: var(--violet-surface);
+  color: var(--violet-ink);
 }
 
 .icon-amber {
-  background: rgba(245, 158, 11, 0.18);
-  color: var(--amber);
+  background: rgba(255, 107, 74, 0.16);
+  color: var(--coral);
 }
 
 .icon-coral {
-  background: rgba(255, 107, 74, 0.18);
+  background: rgba(255, 107, 74, 0.16);
   color: var(--coral);
 }
 
 .icon-blue {
-  background: rgba(56, 189, 248, 0.18);
-  color: var(--info);
+  background: rgba(30, 58, 76, 0.85);
+  color: #c8dce6;
 }
 
 /* Pricing */
@@ -532,13 +540,13 @@ code {
 }
 
 .price-featured {
-  border-color: var(--amber);
+  border-color: var(--coral);
   background: linear-gradient(
     180deg,
-    rgba(245, 158, 11, 0.11),
+    rgba(30, 58, 76, 0.7),
     var(--surface)
   );
-  box-shadow: 0 20px 44px rgba(245, 158, 11, 0.1);
+  box-shadow: 0 20px 44px rgba(14, 23, 29, 0.45);
 }
 
 .featured-pill {
@@ -547,8 +555,8 @@ code {
   right: 20px;
   padding: 0.25rem 0.75rem;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--amber), var(--coral));
-  color: #1a1205;
+  background: var(--coral);
+  color: #111827;
   font-size: 0.74rem;
   font-weight: 800;
 }
