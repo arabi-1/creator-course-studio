@@ -18,10 +18,6 @@ Future<Lesson?> showLessonFormSheet(
   return showModalBottomSheet<Lesson>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-    ),
     builder: (context) => LessonFormSheet(
       courseId: courseId,
       moduleId: moduleId,
@@ -164,10 +160,11 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
   }
 
   void _showError(String message) {
+    final colors = context.studioColors;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: AppColors.error.withValues(alpha: 0.92),
+        content: Text(message, style: TextStyle(color: colors.onErrorSurface)),
+        backgroundColor: colors.errorSurface,
       ),
     );
   }
@@ -176,9 +173,10 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 20 + bottomInset),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -191,7 +189,7 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: colors.outline,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -199,7 +197,7 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
               const SizedBox(height: 16),
               Text(
                 _isEditing ? 'Edit Lesson' : 'Add Lesson',
-                style: textTheme.headlineSmall,
+                style: textTheme.headlineMedium,
               ),
               const SizedBox(height: 4),
               Text(
@@ -241,10 +239,10 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
                   ),
                   const SizedBox(width: 10),
                   SizedBox(
-                    height: 54,
+                    height: 50,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(104, 54),
+                        minimumSize: const Size(100, 50),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
                       onPressed: (_isSaving || _isUploadingVideo)
@@ -309,7 +307,7 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _isPublished,
-                activeThumbColor: AppColors.amber,
+                activeThumbColor: AppColors.primary,
                 title: const Text('Published lesson'),
                 subtitle: Text(
                   'Visible to enrolled students immediately.',
@@ -319,16 +317,16 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
                     ? null
                     : (value) => setState(() => _isPublished = value),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               ElevatedButton(
                 onPressed: (_isSaving || _isUploadingVideo) ? null : _submit,
                 child: _isSaving
                     ? const SizedBox(
-                        width: 22,
-                        height: 22,
+                        width: 20,
+                        height: 20,
                         child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: Color(0xFF1A1205),
+                          strokeWidth: 2.2,
+                          color: AppColors.onPrimary,
                         ),
                       )
                     : Text(_isEditing ? 'Save Lesson' : 'Add Lesson'),

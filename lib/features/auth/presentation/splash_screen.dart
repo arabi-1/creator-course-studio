@@ -17,16 +17,16 @@ class SplashScreen extends StatelessWidget {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                gradient: AppColors.brandGradient,
-                borderRadius: BorderRadius.circular(18),
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(AppRadii.lg),
               ),
               child: const Icon(
                 Icons.play_lesson_rounded,
-                color: Color(0xFF1A1205),
+                color: AppColors.onPrimary,
                 size: 34,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             Text(
               'Creator Course Studio',
               style: Theme.of(context).textTheme.titleLarge,
@@ -36,8 +36,8 @@ class SplashScreen extends StatelessWidget {
               width: 24,
               height: 24,
               child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: AppColors.amber,
+                strokeWidth: 2.4,
+                color: AppColors.primary,
               ),
             ),
           ],

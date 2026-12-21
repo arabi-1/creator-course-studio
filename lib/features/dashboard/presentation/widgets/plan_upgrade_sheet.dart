@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/studio_ui_components.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../dashboard_providers.dart';
 
@@ -12,24 +13,24 @@ Future<bool?> showPlanUpgradeSheet(BuildContext context) {
   return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-    ),
     builder: (context) => const PlanUpgradeSheet(),
   );
 }
 
 /// Shows a quota-exceeded snackbar with an inline "Upgrade Plan" action.
 void showQuotaExceededSnackBar(BuildContext context, String message) {
+  final colors = context.studioColors;
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       duration: const Duration(seconds: 6),
-      backgroundColor: AppColors.surfaceElevated,
-      content: Text(message),
+      backgroundColor: colors.heroSurface,
+      content: Text(
+        message,
+        style: TextStyle(color: colors.onHeroSurface),
+      ),
       action: SnackBarAction(
         label: 'Upgrade Plan',
-        textColor: AppColors.amber,
+        textColor: AppColors.primary,
         onPressed: () => showPlanUpgradeSheet(context),
       ),
     ),
@@ -73,18 +74,26 @@ class _PlanUpgradeSheetState extends ConsumerState<PlanUpgradeSheet> {
       );
     } on AppException catch (error) {
       if (!mounted) return;
+      final colors = context.studioColors;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
+          content: Text(
+            error.message,
+            style: TextStyle(color: colors.onErrorSurface),
+          ),
+          backgroundColor: colors.errorSurface,
         ),
       );
     } catch (_) {
       if (!mounted) return;
+      final colors = context.studioColors;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Failed to update plan. Please try again.'),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
+          content: Text(
+            'Failed to update plan. Please try again.',
+            style: TextStyle(color: colors.onErrorSurface),
+          ),
+          backgroundColor: colors.errorSurface,
         ),
       );
     } finally {
@@ -99,12 +108,13 @@ class _PlanUpgradeSheetState extends ConsumerState<PlanUpgradeSheet> {
             SubscriptionPlan.free;
     final selected = _selectedPlan ?? currentPlan;
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        20,
         16,
-        20,
+        14,
+        16,
         24 + MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
@@ -117,19 +127,19 @@ class _PlanUpgradeSheetState extends ConsumerState<PlanUpgradeSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: colors.outline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: 16),
-            Text('Studio Subscription Plans', style: textTheme.headlineSmall),
+            Text('Studio Subscription Plans', style: textTheme.headlineMedium),
             const SizedBox(height: 4),
             Text(
               'Simulated PKR billing — upgrade instantly to unlock higher course, student, and AI quotas.',
               style: textTheme.bodySmall,
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             for (final plan in SubscriptionPlan.values) ...[
               _PlanTierCard(
                 plan: plan,
@@ -148,11 +158,11 @@ class _PlanUpgradeSheetState extends ConsumerState<PlanUpgradeSheet> {
                   : _confirmUpgrade,
               child: _isUpdating
                   ? const SizedBox(
-                      width: 22,
-                      height: 22,
+                      width: 20,
+                      height: 20,
                       child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: Color(0xFF1A1205),
+                        strokeWidth: 2.2,
+                        color: AppColors.onPrimary,
                       ),
                     )
                   : Text(
@@ -184,23 +194,23 @@ class _PlanTierCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final courseLimitText =
-        plan.maxCourses == null ? 'Unlimited courses' : '${plan.maxCourses} ${plan.maxCourses == 1 ? 'course' : 'courses'}';
+    final colors = context.studioColors;
+    final courseLimitText = plan.maxCourses == null
+        ? 'Unlimited courses'
+        : '${plan.maxCourses} ${plan.maxCourses == 1 ? 'course' : 'courses'}';
 
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadii.lg),
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: const Duration(milliseconds: 120),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.amber.withValues(alpha: 0.12)
-              : AppColors.surfaceElevated,
+          color: isSelected ? colors.coralSurface : colors.surfaceElevated,
           borderRadius: BorderRadius.circular(AppRadii.lg),
           border: Border.all(
-            color: isSelected ? AppColors.amber : AppColors.border,
-            width: isSelected ? 1.8 : 1,
+            color: isSelected ? AppColors.primary : colors.outline,
+            width: isSelected ? 1.6 : 1,
           ),
         ),
         child: Column(
@@ -212,37 +222,26 @@ class _PlanTierCard extends StatelessWidget {
                   isSelected
                       ? Icons.radio_button_checked_rounded
                       : Icons.radio_button_unchecked_rounded,
-                  color: isSelected ? AppColors.amber : AppColors.textMuted,
+                  color:
+                      isSelected ? AppColors.primary : colors.onSurfaceMuted,
                   size: 20,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(plan.label, style: textTheme.titleMedium),
                 ),
-                if (isCurrent)
-                  Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'CURRENT',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.success,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 10,
-                      ),
-                    ),
+                if (isCurrent) ...[
+                  const StudioPillBadge(
+                    label: 'CURRENT',
+                    variant: StudioBadgeVariant.success,
                   ),
+                  const SizedBox(width: 8),
+                ],
                 Text(
                   'PKR ${plan.pricePkr}/mo',
                   style: textTheme.titleSmall?.copyWith(
-                    color: AppColors.amber,
+                    color: colors.onCoralSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],

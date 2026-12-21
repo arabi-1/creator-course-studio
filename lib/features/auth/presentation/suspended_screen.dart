@@ -11,12 +11,13 @@ class SuspendedScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Card(
@@ -29,19 +30,19 @@ class SuspendedScreen extends ConsumerWidget {
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
-                          color: AppColors.error.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(16),
+                          color: colors.errorSurface,
+                          borderRadius: BorderRadius.circular(AppRadii.lg),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.block_rounded,
-                          color: AppColors.error,
+                          color: colors.onErrorSurface,
                           size: 30,
                         ),
                       ),
                       const SizedBox(height: 16),
                       Text(
                         'Account Suspended',
-                        style: textTheme.headlineSmall,
+                        style: textTheme.headlineMedium,
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 8),

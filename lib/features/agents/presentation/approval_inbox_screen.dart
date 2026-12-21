@@ -3,13 +3,19 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/floating_coral_nav_bar.dart';
+import '../../../../core/widgets/studio_ui_components.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
+import '../../courses/presentation/courses_providers.dart';
 import '../domain/approval_item.dart';
 import 'approval_inbox_providers.dart';
 
-/// Creator Human-in-the-Loop Approval Inbox (`/creator/inbox`).
+/// Creator Human-in-the-Loop Approval Inbox (`/creator/inbox`) matching Stitch.
 class ApprovalInboxScreen extends ConsumerStatefulWidget {
   const ApprovalInboxScreen({super.key});
 
@@ -25,18 +31,38 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-      ),
       builder: (context) => _ApprovalReviewSheet(item: item),
     );
+  }
+
+  Future<void> _quickReject(ApprovalItem item) async {
+    try {
+      await ref.read(approvalInboxProvider.notifier).rejectItem(item);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Draft moved to Rejected.')),
+      );
+    } on AppException catch (error) {
+      if (!mounted) return;
+      final colors = context.studioColors;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.message,
+            style: TextStyle(color: colors.onErrorSurface),
+          ),
+          backgroundColor: colors.errorSurface,
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final inboxAsync = ref.watch(approvalInboxProvider);
+    final courses = ref.watch(creatorCoursesProvider).valueOrNull ?? const [];
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
 
     final allItems = inboxAsync.valueOrNull ?? const <ApprovalItem>[];
     final pendingCount =
@@ -45,8 +71,35 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
         allItems.where((i) => i.status == _selectedFilter).toList();
 
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(
-        title: const Text('Approval Inbox'),
+        title: Row(
+          children: [
+            const Text('Approval Inbox'),
+            const SizedBox(width: 8),
+            Container(
+              constraints: const BoxConstraints(minWidth: 24),
+              height: 24,
+              padding: const EdgeInsets.symmetric(horizontal: 7),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(AppRadii.full),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '$pendingCount',
+                style: textTheme.labelSmall?.copyWith(
+                  color: AppColors.onPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: colors.outline),
+        ),
         actions: [
           IconButton(
             tooltip: 'Refresh inbox',
@@ -54,38 +107,32 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
                 ref.read(approvalInboxProvider.notifier).refresh(),
             icon: const Icon(Icons.refresh_rounded),
           ),
+          const Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: ThemeToggleButton(),
+          ),
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-              child: SegmentedButton<ApprovalStatus>(
-                segments: [
-                  ButtonSegment(
-                    value: ApprovalStatus.pending,
-                    label: Text('Pending ($pendingCount)'),
-                  ),
-                  const ButtonSegment(
-                    value: ApprovalStatus.approved,
-                    label: Text('Approved'),
-                  ),
-                  const ButtonSegment(
-                    value: ApprovalStatus.rejected,
-                    label: Text('Rejected'),
-                  ),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: StudioSegmentedTabs<ApprovalStatus>(
+                selected: _selectedFilter,
+                options: [
+                  (ApprovalStatus.pending, 'Pending ($pendingCount)'),
+                  (ApprovalStatus.approved, 'Approved'),
+                  (ApprovalStatus.rejected, 'Rejected'),
                 ],
-                selected: {_selectedFilter},
-                onSelectionChanged: (selection) {
-                  setState(() => _selectedFilter = selection.first);
-                },
+                onChanged: (status) =>
+                    setState(() => _selectedFilter = status),
               ),
             ),
             Expanded(
               child: inboxAsync.when(
                 loading: () => const Center(
-                  child: CircularProgressIndicator(color: AppColors.amber),
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 ),
                 error: (error, _) => Center(
                   child: Padding(
@@ -93,9 +140,9 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline_rounded,
-                          color: AppColors.error,
+                          color: colors.onErrorSurface,
                           size: 40,
                         ),
                         const SizedBox(height: 10),
@@ -125,10 +172,10 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.inbox_outlined,
                               size: 48,
-                              color: AppColors.textMuted,
+                              color: colors.onSurfaceMuted,
                             ),
                             const SizedBox(height: 12),
                             Text(
@@ -148,11 +195,11 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
                   }
 
                   return RefreshIndicator(
-                    color: AppColors.amber,
+                    color: AppColors.primary,
                     onRefresh: () =>
                         ref.read(approvalInboxProvider.notifier).refresh(),
                     child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
                       itemCount: filtered.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
@@ -160,6 +207,9 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
                         return _InboxCard(
                           item: item,
                           onTap: () => _openReviewSheet(item),
+                          onReject: item.isPending
+                              ? () => _quickReject(item)
+                              : null,
                         );
                       },
                     ),
@@ -170,6 +220,43 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
           ],
         ),
       ),
+      bottomNavigationBar: FloatingCoralNavBar(
+        currentIndex: 3,
+        items: [
+          FloatingNavItem(
+            label: 'Studio',
+            icon: Icons.dashboard_outlined,
+            activeIcon: Icons.dashboard_rounded,
+            onTap: () => context.go(AppRoutes.creatorDashboard),
+          ),
+          FloatingNavItem(
+            label: 'Builder',
+            icon: Icons.video_library_outlined,
+            activeIcon: Icons.video_library_rounded,
+            onTap: () {
+              if (courses.isNotEmpty) {
+                context.push(
+                  '${AppRoutes.creatorDashboard}/course/${courses.first.id}',
+                );
+              }
+            },
+          ),
+          FloatingNavItem(
+            label: 'AI Studio',
+            icon: Icons.auto_fix_high_outlined,
+            activeIcon: Icons.auto_fix_high_rounded,
+            onTap: () =>
+                context.push('${AppRoutes.creatorDashboard}/ai-studio'),
+          ),
+          FloatingNavItem(
+            label: 'Inbox',
+            icon: Icons.inbox_outlined,
+            activeIcon: Icons.inbox_rounded,
+            badgeCount: pendingCount,
+            onTap: () {},
+          ),
+        ],
+      ),
     );
   }
 }
@@ -178,33 +265,43 @@ class _InboxCard extends StatelessWidget {
   const _InboxCard({
     required this.item,
     required this.onTap,
+    this.onReject,
   });
 
   final ApprovalItem item;
   final VoidCallback onTap;
-
-  Color _badgeColor(ApprovalAgentType type) {
-    return switch (type) {
-      ApprovalAgentType.courseBuilder => AppColors.amber,
-      ApprovalAgentType.genaiStudio => AppColors.aiViolet,
-      ApprovalAgentType.tutorEscalation => AppColors.coral,
-      ApprovalAgentType.engagement => AppColors.info,
-    };
-  }
+  final VoidCallback? onReject;
 
   IconData _badgeIcon(ApprovalAgentType type) {
     return switch (type) {
-      ApprovalAgentType.courseBuilder => Icons.auto_awesome_mosaic_rounded,
+      ApprovalAgentType.courseBuilder => Icons.auto_awesome_rounded,
       ApprovalAgentType.genaiStudio => Icons.auto_fix_high_rounded,
-      ApprovalAgentType.tutorEscalation => Icons.support_agent_rounded,
+      ApprovalAgentType.tutorEscalation => Icons.smart_toy_outlined,
       ApprovalAgentType.engagement => Icons.campaign_rounded,
     };
+  }
+
+  String _previewDescription(ApprovalItem item) {
+    final p = item.payload;
+    if (p['summary'] is String && (p['summary'] as String).trim().isNotEmpty) {
+      return (p['summary'] as String).trim();
+    }
+    if (p['question'] is String && (p['question'] as String).trim().isNotEmpty) {
+      return 'Student question: "${(p['question'] as String).trim()}"';
+    }
+    if (p['reminder_body'] is String &&
+        (p['reminder_body'] as String).trim().isNotEmpty) {
+      return (p['reminder_body'] as String).trim();
+    }
+    return item.isPending
+        ? 'Tap to review, edit, and approve or reject this AI draft.'
+        : 'Tap to inspect the archived draft payload.';
   }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final accent = _badgeColor(item.agentType);
+    final colors = context.studioColors;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -217,56 +314,111 @@ class _InboxCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(_badgeIcon(item.agentType),
-                            size: 14, color: accent),
-                        const SizedBox(width: 6),
-                        Text(
-                          item.agentType.label,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: accent,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+                  StudioPillBadge(
+                    label: item.agentType.value,
+                    variant: StudioBadgeVariant.ai,
+                    icon: _badgeIcon(item.agentType),
                   ),
                   const Spacer(),
-                  Text(
-                    item.status.label.toUpperCase(),
-                    style: textTheme.bodySmall?.copyWith(
-                      color: switch (item.status) {
-                        ApprovalStatus.pending => AppColors.warning,
-                        ApprovalStatus.approved => AppColors.success,
-                        ApprovalStatus.rejected => AppColors.error,
-                      },
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11,
+                  if (!item.isPending)
+                    StudioPillBadge(
+                      label: item.status.label,
+                      variant: item.status == ApprovalStatus.approved
+                          ? StudioBadgeVariant.success
+                          : StudioBadgeVariant.error,
                     ),
-                  ),
                 ],
               ),
               const SizedBox(height: 10),
-              Text(item.title, style: textTheme.titleSmall),
-              const SizedBox(height: 6),
+              Text(item.title, style: textTheme.titleMedium),
+              const SizedBox(height: 4),
               Text(
-                item.isPending
-                    ? 'Tap to review, edit, and approve or reject.'
-                    : 'Tap to view archived draft details.',
-                style: textTheme.bodySmall,
+                _previewDescription(item),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodyMedium,
               ),
+              if (item.isPending) ...[
+                const SizedBox(height: 12),
+                const Divider(),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _PillActionButton(
+                        label: 'Review',
+                        background: AppColors.primary,
+                        foreground: AppColors.onPrimary,
+                        onTap: onTap,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _PillActionButton(
+                        label: 'Edit',
+                        background: colors.surfaceElevated,
+                        foreground: colors.onSurface,
+                        borderColor: colors.outline,
+                        onTap: onTap,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _PillActionButton(
+                        label: 'Reject',
+                        background: colors.errorSurface,
+                        foreground: colors.onErrorSurface,
+                        onTap: onReject ?? onTap,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PillActionButton extends StatelessWidget {
+  const _PillActionButton({
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+    this.borderColor,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+  final Color? borderColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      shape: StadiumBorder(
+        side: borderColor != null
+            ? BorderSide(color: borderColor!)
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: foreground,
+                ),
           ),
         ),
       ),
@@ -362,8 +514,7 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
       case ApprovalAgentType.genaiStudio:
         final mode = (copy['mode'] as String?) ?? '';
         if (mode == 'summary' && copy['draft'] is Map) {
-          final draftCopy =
-              Map<String, dynamic>.from(copy['draft'] as Map);
+          final draftCopy = Map<String, dynamic>.from(copy['draft'] as Map);
           draftCopy['summary'] = _primaryTextController.text.trim();
           copy['draft'] = draftCopy;
         }
@@ -391,20 +542,10 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
       );
     } on AppException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError(error.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Failed to approve item. Please try again.'),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError('Failed to approve item. Please try again.');
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -421,25 +562,31 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
       );
     } on AppException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError(error.message);
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
   }
 
+  void _showError(String message) {
+    final colors = context.studioColors;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: TextStyle(color: colors.onErrorSurface)),
+        backgroundColor: colors.errorSurface,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final editable = item.isPending && !_isBusy;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 24 + bottomInset),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -450,17 +597,30 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: colors.outline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: 14),
-            Text(item.title, style: textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              '${item.agentType.label} • Status: ${item.status.label}',
-              style: textTheme.bodySmall?.copyWith(color: AppColors.amber),
+            Text(item.title, style: textTheme.headlineMedium),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                StudioPillBadge(
+                  label: item.agentType.label,
+                  variant: StudioBadgeVariant.ai,
+                ),
+                StudioPillBadge(
+                  label: item.status.label,
+                  variant: item.isPending
+                      ? StudioBadgeVariant.coral
+                      : (item.status == ApprovalStatus.approved
+                          ? StudioBadgeVariant.success
+                          : StudioBadgeVariant.error),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             ..._buildAgentFields(context, editable),
@@ -471,14 +631,15 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
                   Expanded(
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.error,
-                        side: const BorderSide(color: AppColors.error),
+                        backgroundColor: colors.errorSurface,
+                        foregroundColor: colors.onErrorSurface,
+                        side: BorderSide.none,
                       ),
                       onPressed: _isBusy ? null : _reject,
                       child: const Text('Reject'),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     flex: 2,
                     child: ElevatedButton(
@@ -488,8 +649,8 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
                               width: 20,
                               height: 20,
                               child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                color: Color(0xFF1A1205),
+                                strokeWidth: 2.2,
+                                color: AppColors.onPrimary,
                               ),
                             )
                           : Text(_approveButtonLabel()),
@@ -514,6 +675,7 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
 
   List<Widget> _buildAgentFields(BuildContext context, bool editable) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
     final payload = item.payload;
 
     switch (item.agentType) {
@@ -581,9 +743,9 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
+                color: colors.surfaceElevated,
                 borderRadius: BorderRadius.circular(AppRadii.md),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: colors.outline),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -598,15 +760,13 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
           ],
           Text(
             'Will notify $targetCount flagged student(s) upon approval:',
-            style: textTheme.bodySmall?.copyWith(color: AppColors.info),
+            style: textTheme.bodySmall?.copyWith(color: colors.onAiSurface),
           ),
           const SizedBox(height: 10),
           TextFormField(
             controller: _primaryTextController,
             enabled: editable,
-            decoration: const InputDecoration(
-              labelText: 'Reminder Title',
-            ),
+            decoration: const InputDecoration(labelText: 'Reminder Title'),
           ),
           const SizedBox(height: 12),
           TextFormField(
@@ -627,16 +787,18 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.surfaceElevated,
+              color: colors.surfaceElevated,
               borderRadius: BorderRadius.circular(AppRadii.md),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: colors.outline),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Question from $studentName',
-                  style: textTheme.titleSmall?.copyWith(color: AppColors.coral),
+                  style: textTheme.titleSmall?.copyWith(
+                    color: colors.onCoralSurface,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(question, style: textTheme.bodyLarge),
@@ -649,7 +811,8 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
             enabled: editable,
             maxLines: 4,
             decoration: const InputDecoration(
-              labelText: 'Your Reply (sent to student notifications on approval)',
+              labelText:
+                  'Your Reply (sent to student notifications on approval)',
               hintText: 'Write a clear explanation for your student...',
               alignLabelWithHint: true,
             ),

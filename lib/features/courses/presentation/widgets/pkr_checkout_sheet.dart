@@ -15,10 +15,6 @@ Future<bool?> showPkrCheckoutSheet(
   return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-    ),
     builder: (context) => PkrCheckoutSheet(course: course),
   );
 }
@@ -53,35 +49,36 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
       Navigator.of(context).pop(true);
     } on AppException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.message),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError(error.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Could not complete enrollment. Please try again.'),
-          backgroundColor: AppColors.error.withValues(alpha: 0.92),
-        ),
-      );
+      _showError('Could not complete enrollment. Please try again.');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
   }
 
+  void _showError(String message) {
+    final colors = context.studioColors;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: TextStyle(color: colors.onErrorSurface)),
+        backgroundColor: colors.errorSurface,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
     final course = widget.course;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        20,
         16,
-        20,
+        14,
+        16,
         24 + MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
@@ -94,7 +91,7 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: colors.outline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -106,12 +103,12 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.amber.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(12),
+                    color: colors.coralSurface,
+                    borderRadius: BorderRadius.circular(AppRadii.md),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.payments_rounded,
-                    color: AppColors.amber,
+                    color: colors.onCoralSurface,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -129,13 +126,13 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
+                color: colors.surfaceElevated,
                 borderRadius: BorderRadius.circular(AppRadii.md),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: colors.outline),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,7 +147,7 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
-                  const Divider(height: 22),
+                  const Divider(height: 20),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -158,7 +155,8 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
                       Text(
                         'PKR ${course.pricePkr}',
                         style: textTheme.titleMedium?.copyWith(
-                          color: AppColors.amber,
+                          color: colors.onCoralSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -166,7 +164,7 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
                 ],
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Text('Select payment method', style: textTheme.titleSmall),
             const SizedBox(height: 10),
             for (var i = 0; i < _methods.length; i++) ...[
@@ -182,13 +180,13 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
                   ),
                   decoration: BoxDecoration(
                     color: _selectedMethod == i
-                        ? AppColors.amber.withValues(alpha: 0.12)
-                        : AppColors.surfaceElevated,
+                        ? colors.coralSurface
+                        : colors.surfaceElevated,
                     borderRadius: BorderRadius.circular(AppRadii.md),
                     border: Border.all(
                       color: _selectedMethod == i
-                          ? AppColors.amber
-                          : AppColors.border,
+                          ? AppColors.primary
+                          : colors.outline,
                     ),
                   ),
                   child: Row(
@@ -198,8 +196,8 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
                             ? Icons.radio_button_checked_rounded
                             : Icons.radio_button_unchecked_rounded,
                         color: _selectedMethod == i
-                            ? AppColors.amber
-                            : AppColors.textMuted,
+                            ? AppColors.primary
+                            : colors.onSurfaceMuted,
                         size: 20,
                       ),
                       const SizedBox(width: 12),
@@ -223,14 +221,14 @@ class _PkrCheckoutSheetState extends ConsumerState<PkrCheckoutSheet> {
               onPressed: _isProcessing ? null : _confirmPayment,
               icon: _isProcessing
                   ? const SizedBox(
-                      width: 20,
-                      height: 20,
+                      width: 18,
+                      height: 18,
                       child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: Color(0xFF1A1205),
+                        strokeWidth: 2.2,
+                        color: AppColors.onPrimary,
                       ),
                     )
-                  : const Icon(Icons.check_circle_outline_rounded),
+                  : const Icon(Icons.check_circle_outline_rounded, size: 19),
               label: Text(
                 _isProcessing
                     ? 'Confirming Payment...'
