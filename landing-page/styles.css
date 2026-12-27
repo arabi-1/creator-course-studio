@@ -260,13 +260,60 @@ code {
   color: var(--text-muted);
 }
 
-/* Studio Mockup Card */
+/* Phone Frame & Interactive Studio Mockup Card */
+.phone-frame {
+  background: #0a1116;
+  border: 2px solid #2a404f;
+  border-radius: 30px;
+  padding: 0.75rem;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.phone-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.65rem 0.65rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.phone-preview-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: #c8dce6;
+}
+
+.phone-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+}
+
+.phone-notch {
+  width: 48px;
+  height: 6px;
+  border-radius: 999px;
+  background: #1b2c37;
+}
+
+.phone-hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--coral);
+}
+
 .studio-card {
   background: linear-gradient(180deg, var(--surface-elevated), var(--surface));
   border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  padding: 1.5rem;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  border-radius: 22px;
+  padding: 1.35rem;
 }
 
 .studio-card-top {
@@ -310,6 +357,18 @@ code {
   border-radius: 999px;
 }
 
+.badge-success {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border-radius: 999px;
+}
+
+.badge-danger {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  border-radius: 999px;
+}
+
 .code-pill {
   font-family: ui-monospace, monospace;
   font-size: 0.78rem;
@@ -342,35 +401,92 @@ code {
   font-weight: 600;
 }
 
+.status-approved {
+  font-size: 0.75rem;
+  color: #34d399;
+  font-weight: 700;
+}
+
+.status-rejected {
+  font-size: 0.75rem;
+  color: #f87171;
+  font-weight: 700;
+}
+
 .mockup-box p {
   margin: 0;
   font-size: 0.86rem;
   color: var(--text-secondary);
 }
 
-.mockup-actions {
+.demo-feedback {
+  padding: 0.68rem 0.85rem;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 0.85rem;
+}
+
+.feedback-approved {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  color: #a7f3d0;
+}
+
+.feedback-rejected {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.36);
+  color: #fecaca;
+}
+
+.mockup-actions,
+.mockup-actions-reset {
   display: grid;
-  grid-template-columns: 1fr 1.6fr;
+  grid-template-columns: 1fr 1.55fr;
   gap: 0.75rem;
 }
 
+.mockup-actions[hidden],
+.mockup-actions-reset[hidden],
+.demo-feedback[hidden] {
+  display: none;
+}
+
 .fake-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
   text-align: center;
-  padding: 0.65rem 0.9rem;
-  border-radius: 10px;
+  padding: 0.68rem 0.9rem;
+  border-radius: 999px;
   font-size: 0.85rem;
   font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
+}
+
+.fake-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
 }
 
 .fake-reject {
+  background: transparent;
   border: 1px solid rgba(239, 68, 68, 0.5);
   color: #f87171;
 }
 
+.fake-reset {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
 .fake-approve {
   background: var(--coral);
+  border: none;
   color: #111827;
-  border-radius: 999px;
 }
 
 /* Sections */

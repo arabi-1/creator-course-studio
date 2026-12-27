@@ -96,30 +96,78 @@
           </div>
         </div>
 
-        <div class="hero-visual" aria-label="LessonSpool Preview">
-          <div class="studio-card">
-            <div class="studio-card-top">
-              <span class="badge badge-violet">Approval Inbox • Pending</span>
-              <span class="code-pill">Code: PKAI2026</span>
+        <div class="hero-visual" aria-label="LessonSpool Interactive App Preview">
+          <div class="phone-frame">
+            <div class="phone-topbar">
+              <span class="phone-preview-label">
+                <span class="phone-dot"></span>
+                Interactive App Preview
+              </span>
+              <span class="phone-notch" aria-hidden="true"></span>
+              <span class="phone-hint">Try clicking ↓</span>
             </div>
-            <h3>Freelancing &amp; AI Workflows in Pakistan</h3>
-            <p class="studio-desc">
-              Course Builder Agent indexed 4 transcript chunks and drafted a
-              lesson summary + 3 MCQ quiz questions for Module 1.
-            </p>
-            <div class="mockup-box">
-              <div class="mockup-row">
-                <span class="badge badge-amber">Course Builder</span>
-                <span class="status-pending">Awaiting Creator Approval</span>
+
+            <div class="studio-card" id="demo-studio-card">
+              <div class="studio-card-top">
+                <span class="badge badge-violet" id="demo-inbox-badge">
+                  Approval Inbox • Pending
+                </span>
+                <span class="code-pill">Code: PKAI2026</span>
               </div>
-              <p>
-                “Escape low-budget bidding wars using the Target Industry +
-                Specific Deliverable + Turnaround Time offer formula...”
+              <h3>Freelancing &amp; AI Workflows in Pakistan</h3>
+              <p class="studio-desc">
+                Course Builder Agent indexed 4 transcript chunks and drafted a
+                lesson summary + 3 MCQ quiz questions for Module 1.
               </p>
-            </div>
-            <div class="mockup-actions">
-              <span class="fake-btn fake-reject">Reject</span>
-              <span class="fake-btn fake-approve">Approve &amp; Publish</span>
+              <div class="mockup-box" id="demo-mockup-box">
+                <div class="mockup-row">
+                  <span class="badge badge-amber">Course Builder</span>
+                  <span class="status-pending" id="demo-status-label">
+                    Awaiting Creator Approval
+                  </span>
+                </div>
+                <p>
+                  “Escape low-budget bidding wars using the Target Industry +
+                  Specific Deliverable + Turnaround Time offer formula...”
+                </p>
+              </div>
+
+              <div class="demo-feedback" id="demo-feedback" hidden></div>
+
+              <div class="mockup-actions" id="demo-pending-actions">
+                <button
+                  type="button"
+                  class="fake-btn fake-reject"
+                  id="demo-reject-btn"
+                >
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  class="fake-btn fake-approve"
+                  id="demo-approve-btn"
+                >
+                  Approve &amp; Publish
+                </button>
+              </div>
+
+              <div class="mockup-actions-reset" id="demo-reset-actions" hidden>
+                <button
+                  type="button"
+                  class="fake-btn fake-reset"
+                  id="demo-reset-btn"
+                >
+                  ↺ Reset Preview
+                </button>
+                <a
+                  class="fake-btn fake-approve"
+                  href="https://lessonspool-app.vercel.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open Live App →
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -368,5 +416,64 @@
       </div>
     </div>
   </footer>
+
+  <script>
+    (function () {
+      var badge = document.getElementById("demo-inbox-badge");
+      var statusLabel = document.getElementById("demo-status-label");
+      var feedback = document.getElementById("demo-feedback");
+      var pendingActions = document.getElementById("demo-pending-actions");
+      var resetActions = document.getElementById("demo-reset-actions");
+      var approveBtn = document.getElementById("demo-approve-btn");
+      var rejectBtn = document.getElementById("demo-reject-btn");
+      var resetBtn = document.getElementById("demo-reset-btn");
+
+      if (!approveBtn || !rejectBtn || !resetBtn) return;
+
+      function setDemoState(state) {
+        if (state === "approved") {
+          badge.textContent = "Approval Inbox • Approved";
+          badge.className = "badge badge-success";
+          statusLabel.textContent = "✓ Published to Module 1";
+          statusLabel.className = "status-approved";
+          feedback.hidden = false;
+          feedback.className = "demo-feedback feedback-approved";
+          feedback.textContent =
+            "✓ Summary & 3-question quiz are now live for enrolled students!";
+          pendingActions.hidden = true;
+          resetActions.hidden = false;
+        } else if (state === "rejected") {
+          badge.textContent = "Approval Inbox • Rejected";
+          badge.className = "badge badge-danger";
+          statusLabel.textContent = "✗ Draft Discarded";
+          statusLabel.className = "status-rejected";
+          feedback.hidden = false;
+          feedback.className = "demo-feedback feedback-rejected";
+          feedback.textContent =
+            "✗ Draft rejected — students never see unapproved AI output.";
+          pendingActions.hidden = true;
+          resetActions.hidden = false;
+        } else {
+          badge.textContent = "Approval Inbox • Pending";
+          badge.className = "badge badge-violet";
+          statusLabel.textContent = "Awaiting Creator Approval";
+          statusLabel.className = "status-pending";
+          feedback.hidden = true;
+          pendingActions.hidden = false;
+          resetActions.hidden = true;
+        }
+      }
+
+      approveBtn.addEventListener("click", function () {
+        setDemoState("approved");
+      });
+      rejectBtn.addEventListener("click", function () {
+        setDemoState("rejected");
+      });
+      resetBtn.addEventListener("click", function () {
+        setDemoState("pending");
+      });
+    })();
+  </script>
 </body>
 </html>
