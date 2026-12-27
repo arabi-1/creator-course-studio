@@ -4,6 +4,7 @@
 
 - **Live Web App:** https://lessonspool-app.vercel.app
 - **Live Landing Page:** https://lessonspool.vercel.app
+- **Direct Android APK Download (v1.0.0):** https://github.com/arabi-1/creator-course-studio/releases/latest/download/app-release.apk
 
 A cross-platform Web & Android application (**Flutter + Riverpod**), backed by **Supabase (PostgreSQL + `pgvector` + Storage + Edge Functions)**, **Google Gemini 2.5**, a local **Model Context Protocol (MCP) Server**, and a companion **Landing Page**, built for Pakistani creators to turn raw video lessons into structured paid courses using Generative AI and Human-in-the-Loop AI Agents.
 
