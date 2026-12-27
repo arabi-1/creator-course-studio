@@ -33,7 +33,7 @@ class CreatorCourseStudioApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
-      title: 'Creator Course Studio',
+      title: 'LessonSpool',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
       theme: AppTheme.lightTheme,

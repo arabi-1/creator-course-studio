@@ -101,7 +101,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   const AuthBrandHeader(
                     title: 'Create your account',
                     subtitle:
-                        'Choose how you will use Creator Course Studio to get started.',
+                        'Choose how you will use LessonSpool to get started.',
                   ),
                   const SizedBox(height: 20),
                   const SupabaseConfigBanner(),

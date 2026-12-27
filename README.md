@@ -1,6 +1,11 @@
-# Creator Course Studio
+# LessonSpool
 
-A mobile-first Android application (**Flutter + Riverpod**), backed by **Supabase (PostgreSQL + `pgvector` + Storage + Edge Functions)**, **Google Gemini 2.5**, a local **Model Context Protocol (MCP) Server**, and a companion **GitHub Pages Landing Page**, built for small Pakistani creators to turn raw video lessons into structured paid courses using Generative AI and Human-in-the-Loop AI Agents.
+**LessonSpool — Turn Raw Videos into Paid Courses with AI.**
+
+- **Live Web App:** https://lessonspool-app.vercel.app
+- **Live Landing Page:** https://lessonspool.vercel.app
+
+A cross-platform Web & Android application (**Flutter + Riverpod**), backed by **Supabase (PostgreSQL + `pgvector` + Storage + Edge Functions)**, **Google Gemini 2.5**, a local **Model Context Protocol (MCP) Server**, and a companion **Landing Page**, built for Pakistani creators to turn raw video lessons into structured paid courses using Generative AI and Human-in-the-Loop AI Agents.
 
 ---
 
@@ -8,7 +13,7 @@ A mobile-first Android application (**Flutter + Riverpod**), backed by **Supabas
 
 ```text
 +-----------------------------------------------------------------------------+
-|                    Flutter Android App (SCnD Layered)                       |
+|                 LessonSpool Flutter App (Web & Android)                     |
 |  Auth & Role Router (go_router)  |  Riverpod State  |  Chewie Video Player  |
 |   • Creator Studio: Courses, Builder, AI Studio, Approval Inbox, Analytics  |
 |   • Student Space:  My Learning, PKR Checkout, Player, AI Tutor, Quizzes    |

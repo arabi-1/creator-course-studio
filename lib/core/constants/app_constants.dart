@@ -1,4 +1,4 @@
-/// Environment configuration & business-rule constants for Creator Course Studio.
+/// Environment configuration & business-rule constants for LessonSpool.
 ///
 /// Pass Supabase values at build/run time using `--dart-define`:
 /// ```

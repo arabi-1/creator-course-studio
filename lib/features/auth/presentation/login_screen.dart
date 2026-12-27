@@ -171,7 +171,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        'New to Creator Course Studio?',
+                        'New to LessonSpool?',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       TextButton(
