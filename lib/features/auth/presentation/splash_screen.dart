@@ -28,7 +28,7 @@ class SplashScreen extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(
-              'Creator Course Studio',
+              'LessonSpool',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),

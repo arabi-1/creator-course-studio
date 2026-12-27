@@ -44,7 +44,7 @@ class AuthBrandHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Creator Course Studio',
+                    'LessonSpool',
                     style: textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.2,
