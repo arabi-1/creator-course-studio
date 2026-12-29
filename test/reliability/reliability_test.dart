@@ -5,6 +5,15 @@ import 'dart:typed_data';
 import 'package:creator_course_studio/core/constants/app_constants.dart';
 import 'package:creator_course_studio/core/errors/app_exception.dart';
 import 'package:creator_course_studio/core/theme/app_theme.dart';
+import 'package:creator_course_studio/features/agents/domain/agent_models.dart';
+import 'package:creator_course_studio/features/agents/domain/agents_repository.dart';
+import 'package:creator_course_studio/features/agents/domain/quiz_models.dart';
+import 'package:creator_course_studio/features/agents/domain/student_learning_extras_repository.dart';
+import 'package:creator_course_studio/features/agents/domain/tutor_message.dart';
+import 'package:creator_course_studio/features/agents/presentation/ai_service_providers.dart';
+import 'package:creator_course_studio/features/agents/presentation/ai_tutor_screen.dart';
+import 'package:creator_course_studio/features/agents/presentation/student_extras_providers.dart';
+import 'package:creator_course_studio/features/ai_studio/domain/ai_studio_models.dart';
 import 'package:creator_course_studio/features/auth/domain/auth_repository.dart';
 import 'package:creator_course_studio/features/auth/domain/user_profile.dart';
 import 'package:creator_course_studio/features/auth/domain/user_role.dart';
@@ -17,6 +26,7 @@ import 'package:creator_course_studio/features/courses/domain/enrollment_reposit
 import 'package:creator_course_studio/features/courses/domain/lesson.dart';
 import 'package:creator_course_studio/features/courses/domain/lesson_progress.dart';
 import 'package:creator_course_studio/features/courses/domain/module.dart';
+import 'package:creator_course_studio/features/courses/presentation/course_player_screen.dart';
 import 'package:creator_course_studio/features/courses/presentation/courses_providers.dart';
 import 'package:creator_course_studio/features/dashboard/domain/dashboard_models.dart';
 import 'package:creator_course_studio/features/dashboard/domain/dashboard_repository.dart';
@@ -427,4 +437,210 @@ void main() {
       expect(find.text("You're all caught up"), findsOneWidget);
     });
   });
+
+  group('Malformed AI JSON, Invalid Video URL & Quota Exhaustion Resilience',
+      () {
+    test('AI models gracefully parse malformed/corrupted JSON types without TypeError',
+        () {
+      final malformedGenAi = GenAiStudioResult.fromJson(const {
+        'approval_id': 999,
+        'mode': 42,
+        'draft': 'not-a-map-payload',
+        'quota': {'used': '3', 'limit': '3', 'plan': 123},
+      });
+      expect(malformedGenAi.approvalId, '');
+      expect(malformedGenAi.draft, isEmpty);
+      expect(malformedGenAi.quota?.used, 3);
+      expect(malformedGenAi.quota?.remaining, 0);
+
+      final malformedBuilder = CourseBuilderResult.fromJson(const {
+        'approval_id': null,
+        'lesson_id': null,
+        'chunks_indexed': 'invalid_int',
+        'draft': ['unexpected_array'],
+      });
+      expect(malformedBuilder.chunksIndexed, 0);
+      expect(malformedBuilder.questions, isEmpty);
+
+      final malformedTutor = TutorAnswerResult.fromJson(const {
+        'message_id': 10,
+        'answer': null,
+        'cited_lesson_title': 404,
+        'confidence': null,
+        'should_escalate': 'true',
+        'matched_chunks_count': '0',
+      });
+      expect(malformedTutor.shouldEscalate, isTrue);
+      expect(malformedTutor.citedLessonTitle, isNull);
+      expect(malformedTutor.confidence, TutorConfidence.low);
+
+      final malformedEngagement = EngagementReportResult.fromJson(const {
+        'approval_id': 'eng-1',
+        'stats': 'broken_stats',
+        'target_student_ids': 'not_a_list',
+        'draft': {'personalized_reminders': 'not_a_list'},
+      });
+      expect(malformedEngagement.stats.totalEnrolled, 0);
+      expect(malformedEngagement.targetStudentIds, isEmpty);
+      expect(malformedEngagement.personalizedReminders, isEmpty);
+    });
+
+    testWidgets(
+        'CoursePlayerScreen traps invalid/non-HTTP video URL cleanly with Retry Video fallback',
+        (WidgetTester tester) async {
+      final badVideoRepo = _InvalidVideoCourseRepo();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_StubUserAuth(student)),
+            courseRepositoryProvider.overrideWithValue(badVideoRepo),
+            enrollmentRepositoryProvider
+                .overrideWithValue(_FlakyEnrollmentRepository()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const CoursePlayerScreen(courseId: 'c-bad-video'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Invalid lesson video URL.'), findsOneWidget);
+      expect(find.text('Retry Video'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'AiTutorScreen handles 0/50 exhausted quota with HTTP 429 warning banner and Upgrade CTA',
+        (WidgetTester tester) async {
+      final exhaustedStudent = student.copyWith(tutorQuestionsUsed: 50);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider
+                .overrideWithValue(_StubUserAuth(exhaustedStudent)),
+            agentsRepositoryProvider
+                .overrideWithValue(_QuotaExhaustedAgentsRepo()),
+            studentLearningExtrasRepositoryProvider
+                .overrideWithValue(_EmptyExtrasStub()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const AiTutorScreen(courseId: 'c-dup'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('0/50 left'), findsOneWidget);
+
+      await tester.enterText(
+        find.byType(TextField),
+        'Can I ask one more tutor question?',
+      );
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Monthly AI Tutor limit reached (50/50)'),
+        findsWidgets,
+      );
+      expect(find.text('Upgrade'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+class _InvalidVideoCourseRepo extends _FlakyCourseRepository {
+  @override
+  Future<CourseDetail> getCourseDetail(String courseId) async {
+    return CourseDetail(
+      course: Course(
+        id: courseId,
+        creatorId: 'creator-1',
+        title: 'Broken Video Course',
+        description: '',
+        pricePkr: 0,
+        inviteCode: 'BROKEN26',
+        isPublished: true,
+        isFlagged: false,
+        createdAt: DateTime.utc(2026, 12, 20),
+      ),
+      modules: const [
+        ModuleWithLessons(
+          module: Module(
+            id: 'm-bad',
+            courseId: 'c-bad-video',
+            title: 'Module 1',
+            orderIndex: 1,
+          ),
+          lessons: [
+            Lesson(
+              id: 'l-bad',
+              moduleId: 'm-bad',
+              title: 'Invalid URL Lesson',
+              videoUrl: 'javascript:alert(1)',
+              durationSeconds: 120,
+              isPublished: true,
+              orderIndex: 1,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _QuotaExhaustedAgentsRepo implements AgentsRepository {
+  @override
+  Future<TutorAnswerResult> askTutor({
+    required String courseId,
+    required String question,
+  }) async {
+    throw const QuotaExceededException(
+      'Monthly AI Tutor limit reached (50/50) on Free plan.',
+      code: 'tutor_quota_exceeded',
+    );
+  }
+
+  @override
+  Future<CourseBuilderResult> runCourseBuilder({
+    required String lessonId,
+    String? transcript,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<EngagementReportResult> runEngagementScan({
+    required String courseId,
+    int inactiveDays = 7,
+  }) =>
+      throw UnimplementedError();
+}
+
+class _EmptyExtrasStub implements StudentLearningExtrasRepository {
+  @override
+  Future<LessonQuiz?> getPublishedLessonQuiz(String lessonId) async => null;
+  @override
+  Future<List<QuizAttempt>> getStudentQuizAttempts({
+    required String quizId,
+    required String studentId,
+  }) async =>
+      const [];
+  @override
+  Future<List<TutorMessage>> getTutorMessages({
+    required String courseId,
+    required String studentId,
+  }) async =>
+      const [];
+  @override
+  Future<QuizAttempt> submitQuizAttempt({
+    required String quizId,
+    required String studentId,
+    required int score,
+    required int total,
+  }) =>
+      throw UnimplementedError();
 }
