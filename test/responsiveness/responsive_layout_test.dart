@@ -471,4 +471,75 @@ void main() {
       }
     }
   });
+
+  const largeBreakpoints = <(String, Size)>[
+    ('768x1024 Tablet', Size(768, 1024)),
+    ('1440x900 Desktop Web', Size(1440, 900)),
+  ];
+
+  group('Tablet (768px), Desktop (1440px) & 1.3x Accessibility Text Scaling',
+      () {
+    for (final (label, size) in largeBreakpoints) {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        final modeName = mode == ThemeMode.light ? 'Light' : 'Dark';
+
+        testWidgets('$label [$modeName] renders all 7 primary screens cleanly',
+            (WidgetTester tester) async {
+          final screens = <(Widget, UserProfile?)>[
+            (const LoginScreen(), null),
+            (const CreatorDashboardPlaceholderScreen(), creator),
+            (const StudentDashboardPlaceholderScreen(), student),
+            (const CoursePlayerScreen(courseId: 'c-figma'), student),
+            (const ApprovalInboxScreen(), creator),
+            (const AiTutorScreen(courseId: 'c-figma'), student),
+            (const AdminDashboardPlaceholderScreen(), admin),
+          ];
+
+          for (final (screen, profile) in screens) {
+            await pumpResponsiveScreen(
+              tester: tester,
+              viewport: size,
+              themeMode: mode,
+              screen: screen,
+              user: profile,
+            );
+          }
+        });
+      }
+    }
+
+    for (final (label, size) in const [
+      ('390x844 Mobile @ 1.3x TextScale', Size(390, 844)),
+      ('768x1024 Tablet @ 1.3x TextScale', Size(768, 1024)),
+      ('1440x900 Desktop @ 1.3x TextScale', Size(1440, 900)),
+    ]) {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        final modeName = mode == ThemeMode.light ? 'Light' : 'Dark';
+
+        testWidgets('$label [$modeName] renders with 0 overflows',
+            (WidgetTester tester) async {
+          final screens = <(Widget, UserProfile?)>[
+            (const LoginScreen(), null),
+            (const CreatorDashboardPlaceholderScreen(), creator),
+            (const StudentDashboardPlaceholderScreen(), student),
+            (const CoursePlayerScreen(courseId: 'c-figma'), student),
+            (const ApprovalInboxScreen(), creator),
+            (const AiTutorScreen(courseId: 'c-figma'), student),
+            (const AdminDashboardPlaceholderScreen(), admin),
+          ];
+
+          for (final (screen, profile) in screens) {
+            await pumpResponsiveScreen(
+              tester: tester,
+              viewport: size,
+              themeMode: mode,
+              screen: screen,
+              user: profile,
+              textScale: 1.3,
+            );
+          }
+        });
+      }
+    }
+  });
 }
