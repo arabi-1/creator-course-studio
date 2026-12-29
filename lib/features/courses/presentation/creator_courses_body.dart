@@ -289,15 +289,23 @@ class _CreatorCoursesBodyState extends ConsumerState<CreatorCoursesBody> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text('Studio Quotas', style: textTheme.titleMedium),
+                        child: Text(
+                          'Studio Quotas',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleMedium,
+                        ),
                       ),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(AppRadii.full),
-                        onTap: () => showPlanUpgradeSheet(context),
-                        child: StudioPillBadge(
-                          label: '${plan.label} Plan • Upgrade',
-                          variant: StudioBadgeVariant.coral,
-                          icon: Icons.workspace_premium_rounded,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(AppRadii.full),
+                          onTap: () => showPlanUpgradeSheet(context),
+                          child: StudioPillBadge(
+                            label: '${plan.label} Plan • Upgrade',
+                            variant: StudioBadgeVariant.coral,
+                            icon: Icons.workspace_premium_rounded,
+                          ),
                         ),
                       ),
                     ],
@@ -377,9 +385,16 @@ class _CreatorCoursesBodyState extends ConsumerState<CreatorCoursesBody> {
 
           // Your Courses Section Header
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Your Courses', style: textTheme.headlineSmall),
+              Expanded(
+                child: Text(
+                  'Your Courses',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.headlineSmall,
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(
                 '${courses.length} total',
                 style: textTheme.labelMedium?.copyWith(
@@ -612,12 +627,16 @@ class _QuotaProgressRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              label,
-              style: textTheme.bodySmall?.copyWith(color: colors.onSurface),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodySmall?.copyWith(color: colors.onSurface),
+              ),
             ),
+            const SizedBox(width: 8),
             Text(
               '$used / $limit',
               style: textTheme.labelSmall?.copyWith(
@@ -768,14 +787,18 @@ class _CreatorCourseCard extends StatelessWidget {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
                       onPressed: onOpenBuilder,
                       icon: const Icon(Icons.layers_outlined, size: 16),
-                      label: const Text('Modules & Lessons'),
+                      label: const Text(
+                        'Modules & Lessons',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   Switch(
                     value: course.isPublished,
                     activeThumbColor: AppColors.primary,
@@ -783,12 +806,14 @@ class _CreatorCourseCard extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'Edit course',
+                    visualDensity: VisualDensity.compact,
                     iconSize: 20,
                     onPressed: onEdit,
                     icon: const Icon(Icons.edit_outlined),
                   ),
                   IconButton(
                     tooltip: 'Delete course',
+                    visualDensity: VisualDensity.compact,
                     iconSize: 20,
                     onPressed: onDelete,
                     icon: const Icon(

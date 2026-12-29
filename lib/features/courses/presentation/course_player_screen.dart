@@ -381,9 +381,16 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                   children: [
                     // Course Progress Bar
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Course Progress', style: textTheme.labelMedium),
+                        Expanded(
+                          child: Text(
+                            'Course Progress',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelMedium,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Text(
                           '$progressPercent% complete',
                           style: textTheme.labelMedium?.copyWith(
@@ -410,31 +417,61 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton.icon(
+                            child: OutlinedButton(
                               style: OutlinedButton.styleFrom(
                                 backgroundColor: colors.aiSurface,
                                 foregroundColor: colors.onAiSurface,
                                 side: BorderSide(color: colors.outline),
                                 minimumSize: const Size(0, 44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
                               ),
                               onPressed: () => context.push(
                                 '${AppRoutes.studentDashboard}/course/${widget.courseId}/tutor',
                               ),
-                              icon: const Icon(Icons.smart_toy_rounded, size: 18),
-                              label: const Text('Ask AI Tutor'),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.smart_toy_rounded, size: 18),
+                                  SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Ask AI Tutor',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: ElevatedButton.icon(
+                            child: ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 minimumSize: const Size(0, 44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
                               ),
                               onPressed: () => context.push(
                                 '${AppRoutes.studentDashboard}/lesson/${currentLesson.id}/quiz',
                               ),
-                              icon: const Icon(Icons.quiz_outlined, size: 18),
-                              label: const Text('Take Quiz'),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.quiz_outlined, size: 18),
+                                  SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Take Quiz',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
