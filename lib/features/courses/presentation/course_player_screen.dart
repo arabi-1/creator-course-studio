@@ -478,13 +478,16 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    'Lesson Knowledge Check',
-                                    style: textTheme.titleMedium,
+                                  Expanded(
+                                    child: Text(
+                                      'Lesson Knowledge Check',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.titleMedium,
+                                    ),
                                   ),
+                                  const SizedBox(width: 8),
                                   const StudioPillBadge(
                                     label: 'MCQ Quiz',
                                     variant: StudioBadgeVariant.ai,

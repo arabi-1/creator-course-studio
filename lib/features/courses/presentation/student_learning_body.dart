@@ -77,14 +77,18 @@ class StudentLearningBody extends ConsumerWidget {
                   const Divider(),
                   const SizedBox(height: 10),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Monthly AI Tutor Quota',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colors.onSurface,
+                      Expanded(
+                        child: Text(
+                          'Monthly AI Tutor Quota',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colors.onSurface,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         '$tutorRemaining / $tutorLimit left',
                         style: textTheme.labelSmall?.copyWith(
@@ -118,9 +122,16 @@ class StudentLearningBody extends ConsumerWidget {
           const SizedBox(height: 20),
 
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Enrolled Courses', style: textTheme.headlineSmall),
+              Expanded(
+                child: Text(
+                  'Enrolled Courses',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.headlineSmall,
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(
                 '$itemsCount active',
                 style: textTheme.labelMedium?.copyWith(
