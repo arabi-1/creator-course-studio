@@ -748,4 +748,156 @@ void main() {
 
     expect(backend.enrollments.single.amountPaidPkr, 1999);
   });
+
+  testWidgets(
+      'System E2E Scenario 2: Student AI Tutor escalation -> Creator Inbox reply -> Student notification -> Admin flags course',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = SharedSystemBackend();
+    final createdCourse = await backend.createCourse(
+      creatorId: 'creator-1',
+      title: 'Figma Design Systems Bootcamp',
+      description: 'Design systems & tokens.',
+      pricePkr: 0,
+      isPublished: true,
+    );
+    await backend.enrollInCourse(
+      course: createdCourse,
+      studentId: 'student-1',
+      amountPaidPkr: 0,
+    );
+    backend.reports.add(
+      ModerationReport(
+        id: 'rep-e2e-1',
+        reporterId: 'student-1',
+        courseId: createdCourse.id,
+        reason: 'Please review external asset link in Module 1.',
+        status: ModerationReportStatus.open,
+        createdAt: DateTime.utc(2026, 12, 27),
+        courseTitle: createdCourse.title,
+        reporterName: 'Hamza Raza',
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(backend),
+          courseRepositoryProvider.overrideWithValue(backend),
+          enrollmentRepositoryProvider.overrideWithValue(backend),
+          approvalInboxRepositoryProvider.overrideWithValue(backend),
+          agentsRepositoryProvider.overrideWithValue(backend),
+          studentLearningExtrasRepositoryProvider.overrideWithValue(backend),
+          dashboardRepositoryProvider.overrideWithValue(backend),
+          adminRepositoryProvider.overrideWithValue(backend),
+        ],
+        child: const CreatorCourseStudioApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> signIn(String email) async {
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email address'),
+        email,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Password'),
+        'DemoPass123!',
+      );
+      await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pumpAndSettle();
+    }
+
+    // 1. Student signs in, opens AI Tutor via bottom nav, and triggers RTL escalation
+    await signIn('hamza@student.pk');
+    await tester.tap(find.text('AI Tutor').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField),
+      'How do we mirror RTL icons automatically in Figma?',
+    );
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Escalated to Creator'), findsOneWidget);
+    expect(backend.inbox.length, 1);
+    expect(backend.inbox.single.agentType, ApprovalAgentType.tutorEscalation);
+
+    // Return to Student dashboard and sign out
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.text('My Learning')))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+
+    // 2. Creator signs in, opens Approval Inbox, replies to escalation & approves
+    await signIn('zainab@creatorstudio.pk');
+    await tester.tap(find.text('Inbox'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Escalated Tutor Question: RTL Mirroring'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Escalated Tutor Question: RTL Mirroring'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(
+        TextFormField,
+        'Your Reply (sent to student notifications on approval)',
+      ),
+      'Use Figma Auto Layout reverse horizontal direction with mirrored icon variants.',
+    );
+    await tester.ensureVisible(find.text('Send Reply & Approve'));
+    await tester.tap(find.text('Send Reply & Approve'));
+    await tester.pumpAndSettle();
+
+    expect(backend.notifications.length, 1);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.text('Creator Studio')))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+
+    // 3. Student verifies Creator reply arrived in In-App Notifications
+    await signIn('hamza@student.pk');
+    await tester.tap(find.text('Alerts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Creator Reply from Zainab Tariq'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+
+    // 4. Admin signs in, flags the reported course, and resolves the open report
+    await signIn('admin@creatorstudio.pk');
+    expect(find.text('Admin Moderation'), findsOneWidget);
+
+    await tester.tap(find.text('Courses'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Flag'));
+    await tester.pumpAndSettle();
+    expect(find.text('Flagged'), findsOneWidget);
+    // Flagged course can no longer be discovered by new invite-code lookups
+    expect(await backend.findCourseByInviteCode('FIGMA26'), isNull);
+
+    await tester.tap(find.text('Reports (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Resolve'));
+    await tester.pumpAndSettle();
+    expect(find.text('No open moderation reports!'), findsOneWidget);
+  });
 }
