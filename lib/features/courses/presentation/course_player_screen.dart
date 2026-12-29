@@ -16,7 +16,7 @@ import '../domain/lesson.dart';
 import '../domain/lesson_progress.dart';
 import 'courses_providers.dart';
 
-enum _PlayerTab { modules, summary, quiz }
+enum _PlayerTab { modules, summary, transcript, quiz }
 
 /// Student Video Course Player screen matching Stitch: 16:9 Chewie video,
 /// Course Progress bar, Ask AI Tutor / Take Quiz pill buttons, Segmented Tabs,
@@ -441,13 +441,14 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      // Segmented Pill Tabs: Modules | Summary | Quiz
+                      // Segmented Pill Tabs: Modules | Summary | Transcript | Quiz
                       StudioSegmentedTabs<_PlayerTab>(
                         selected: _activeTab,
                         usePrimaryActiveInLight: true,
                         options: const [
                           (_PlayerTab.modules, 'Modules'),
                           (_PlayerTab.summary, 'Summary'),
+                          (_PlayerTab.transcript, 'Transcript'),
                           (_PlayerTab.quiz, 'Quiz'),
                         ],
                         onChanged: (tab) => setState(() => _activeTab = tab),
@@ -465,6 +466,9 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                           progressMap[currentLesson.id],
                         ),
                       ),
+                    ] else if (_activeTab == _PlayerTab.transcript &&
+                        currentLesson != null) ...[
+                      _LessonTranscriptCard(lesson: currentLesson),
                     ] else if (_activeTab == _PlayerTab.quiz &&
                         currentLesson != null) ...[
                       Card(
@@ -618,6 +622,51 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
                           ),
                         ],
                       ),
+      ),
+    );
+  }
+}
+
+class _LessonTranscriptCard extends StatelessWidget {
+  const _LessonTranscriptCard({required this.lesson});
+
+  final Lesson lesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final hasTranscript = lesson.transcript?.trim().isNotEmpty == true;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Lesson Transcript',
+                    style: textTheme.titleMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const StudioPillBadge(
+                  label: 'RAG Source',
+                  variant: StudioBadgeVariant.ai,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SelectableText(
+              hasTranscript
+                  ? lesson.transcript!.trim()
+                  : 'No transcript available for this lesson yet.',
+              style: textTheme.bodyMedium,
+            ),
+          ],
+        ),
       ),
     );
   }

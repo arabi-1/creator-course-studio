@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/course.dart';
+import '../../domain/plan_quota_validator.dart';
 import '../courses_providers.dart';
 import 'pkr_checkout_sheet.dart';
 
@@ -90,15 +91,17 @@ class _EnrollByCodeDialogState extends ConsumerState<_EnrollByCodeDialog> {
     });
 
     try {
+      final normalizedCode =
+          PlanQuotaValidator.normalizeInviteCode(_codeController.text);
       final course = await ref
           .read(studentEnrolledCoursesProvider.notifier)
-          .lookupCourseByCode(_codeController.text.trim());
+          .lookupCourseByCode(normalizedCode);
 
       if (!mounted) return;
       if (course == null) {
         setState(() {
           _errorMessage =
-              'No published course found for "${_codeController.text.trim().toUpperCase()}".';
+              'No published course found for "$normalizedCode".';
         });
         return;
       }
@@ -147,12 +150,7 @@ class _EnrollByCodeDialogState extends ConsumerState<_EnrollByCodeDialog> {
                 hintText: 'PKAI2026',
                 prefixIcon: Icon(Icons.qr_code_rounded),
               ),
-              validator: (value) {
-                if ((value?.trim() ?? '').length < 4) {
-                  return 'Enter a valid invite code.';
-                }
-                return null;
-              },
+              validator: PlanQuotaValidator.validateInviteCode,
             ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 10),

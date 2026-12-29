@@ -15,6 +15,7 @@ import '../../agents/presentation/approval_inbox_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../courses/domain/lesson.dart';
 import '../../courses/presentation/courses_providers.dart';
+import '../../courses/presentation/widgets/course_form_sheet.dart';
 import '../../dashboard/domain/dashboard_models.dart';
 import '../../dashboard/presentation/dashboard_providers.dart';
 import '../../dashboard/presentation/widgets/plan_upgrade_sheet.dart';
@@ -280,10 +281,25 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(20),
-                  child: Text(
-                    'Create at least one course on your Creator Dashboard before running Generative AI Studio.',
-                    style: textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
+                  child: Column(
+                    children: [
+                      Text(
+                        'Create at least one course before running Generative AI Studio.',
+                        style: textTheme.bodyMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 14),
+                      ElevatedButton.icon(
+                        onPressed: () async {
+                          final created = await showCourseFormSheet(context);
+                          if (created != null) {
+                            ref.invalidate(creatorAnalyticsProvider);
+                          }
+                        },
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Create Course'),
+                      ),
+                    ],
                   ),
                 ),
               )
@@ -476,11 +492,16 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
             label: 'Builder',
             icon: Icons.video_library_outlined,
             activeIcon: Icons.video_library_rounded,
-            onTap: () {
+            onTap: () async {
               if (courses.isNotEmpty) {
                 context.push(
                   '${AppRoutes.creatorDashboard}/course/${courses.first.id}',
                 );
+              } else {
+                final created = await showCourseFormSheet(context);
+                if (created != null) {
+                  ref.invalidate(creatorAnalyticsProvider);
+                }
               }
             },
           ),

@@ -12,6 +12,8 @@ import '../../../../core/widgets/floating_coral_nav_bar.dart';
 import '../../../../core/widgets/studio_ui_components.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../courses/presentation/courses_providers.dart';
+import '../../courses/presentation/widgets/course_form_sheet.dart';
+import '../../dashboard/presentation/dashboard_providers.dart';
 import '../domain/approval_item.dart';
 import 'approval_inbox_providers.dart';
 
@@ -75,7 +77,13 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Text('Approval Inbox'),
+            const Flexible(
+              child: Text(
+                'Approval Inbox',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             const SizedBox(width: 8),
             Container(
               constraints: const BoxConstraints(minWidth: 24),
@@ -233,11 +241,16 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
             label: 'Builder',
             icon: Icons.video_library_outlined,
             activeIcon: Icons.video_library_rounded,
-            onTap: () {
+            onTap: () async {
               if (courses.isNotEmpty) {
                 context.push(
                   '${AppRoutes.creatorDashboard}/course/${courses.first.id}',
                 );
+              } else {
+                final created = await showCourseFormSheet(context);
+                if (created != null) {
+                  ref.invalidate(creatorAnalyticsProvider);
+                }
               }
             },
           ),
@@ -522,7 +535,13 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
         copy['reminder_title'] = _primaryTextController.text.trim();
         copy['reminder_body'] = _secondaryTextController.text.trim();
       case ApprovalAgentType.tutorEscalation:
-        copy['creator_reply'] = _primaryTextController.text.trim();
+        final reply = _primaryTextController.text.trim();
+        if (reply.isEmpty) {
+          throw const AppException(
+            'Please enter a reply for the student before approving.',
+          );
+        }
+        copy['creator_reply'] = reply;
     }
     return copy;
   }

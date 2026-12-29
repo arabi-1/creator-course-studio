@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/course.dart';
+import '../../domain/plan_quota_validator.dart';
 import '../courses_providers.dart';
 import 'media_picker_helper.dart';
 
@@ -194,12 +195,12 @@ class _CourseFormSheetState extends ConsumerState<CourseFormSheet> {
                   hintText: 'e.g. Freelancing & AI Workflows in Pakistan',
                   prefixIcon: Icon(Icons.title_rounded),
                 ),
-                validator: (value) {
-                  if ((value?.trim() ?? '').length < 3) {
-                    return 'Enter a title with at least 3 characters.';
-                  }
-                  return null;
-                },
+                validator: (value) => PlanQuotaValidator.validateSafeTitle(
+                  value,
+                  minLength: 3,
+                  maxLength: 140,
+                  fieldLabel: 'title',
+                ),
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -231,13 +232,7 @@ class _CourseFormSheetState extends ConsumerState<CourseFormSheet> {
                   prefixText: 'PKR ',
                   prefixIcon: Icon(Icons.payments_outlined),
                 ),
-                validator: (value) {
-                  final parsed = int.tryParse((value ?? '').trim());
-                  if (parsed == null || parsed < 0) {
-                    return 'Enter 0 or a positive PKR amount.';
-                  }
-                  return null;
-                },
+                validator: PlanQuotaValidator.validatePkrPrice,
               ),
               const SizedBox(height: 14),
               Row(
