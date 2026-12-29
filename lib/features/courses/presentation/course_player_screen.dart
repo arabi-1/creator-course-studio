@@ -85,7 +85,9 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
 
     try {
       final uri = Uri.tryParse(lesson.videoUrl!.trim());
-      if (uri == null || !uri.hasScheme) {
+      final isHttpScheme =
+          uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+      if (!isHttpScheme || uri.host.trim().isEmpty) {
         throw const AppException('Invalid lesson video URL.');
       }
 
@@ -598,70 +600,83 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
     Lesson? activeLesson,
     Map<String, LessonProgress> progressMap,
   ) {
-    return AspectRatio(
-      aspectRatio: 16 / 9,
+    final maxVideoHeight =
+        (MediaQuery.sizeOf(context).height * 0.44).clamp(160.0, 440.0);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxVideoHeight),
       child: Container(
+        width: double.infinity,
         color: AppColors.darkBackground,
         alignment: Alignment.center,
-        child: _isInitializingPlayer
-            ? const CircularProgressIndicator(color: AppColors.primary)
-            : _playerError != null
-                ? Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.wifi_off_rounded,
-                          color: AppColors.primary,
-                          size: 34,
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Center(
+            child: _isInitializingPlayer
+                ? const CircularProgressIndicator(color: AppColors.primary)
+                : _playerError != null
+                    ? Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.wifi_off_rounded,
+                              color: AppColors.primary,
+                              size: 34,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _playerError!,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: AppColors.darkOnSurfaceMuted,
+                                  ),
+                            ),
+                            if (activeLesson != null) ...[
+                              const SizedBox(height: 10),
+                              TextButton(
+                                onPressed: () {
+                                  _activeLessonId = null;
+                                  unawaited(
+                                    _selectLesson(activeLesson, progressMap),
+                                  );
+                                },
+                                child: const Text('Retry Video'),
+                              ),
+                            ],
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _playerError!,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: AppColors.darkOnSurfaceMuted),
-                        ),
-                        if (activeLesson != null) ...[
-                          const SizedBox(height: 10),
-                          TextButton(
-                            onPressed: () {
-                              _activeLessonId = null;
-                              unawaited(
-                                _selectLesson(activeLesson, progressMap),
-                              );
-                            },
-                            child: const Text('Retry Video'),
+                      )
+                    : _chewieController != null
+                        ? Chewie(controller: _chewieController!)
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.videocam_off_outlined,
+                                color: AppColors.darkOnSurfaceMuted,
+                                size: 38,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                activeLesson == null
+                                    ? 'Select a lesson to start watching'
+                                    : 'No video attached to this lesson yet',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: AppColors.darkOnSurfaceMuted,
+                                    ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
-                  )
-                : _chewieController != null
-                    ? Chewie(controller: _chewieController!)
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.videocam_off_outlined,
-                            color: AppColors.darkOnSurfaceMuted,
-                            size: 38,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            activeLesson == null
-                                ? 'Select a lesson to start watching'
-                                : 'No video attached to this lesson yet',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: AppColors.darkOnSurfaceMuted),
-                          ),
-                        ],
-                      ),
+          ),
+        ),
       ),
     );
   }

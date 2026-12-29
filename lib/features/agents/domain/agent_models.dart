@@ -18,12 +18,21 @@ class QuizQuestionDraft {
   final String explanation;
 
   factory QuizQuestionDraft.fromJson(Map<String, dynamic> json) {
-    final rawOptions = (json['options'] as List<dynamic>?) ?? const [];
+    final rawOptions = json['options'] is List
+        ? json['options'] as List<dynamic>
+        : const <dynamic>[];
+    final rawIdx = json['correct_index'];
+    final safeIdx = rawIdx is num
+        ? rawIdx.toInt()
+        : (rawIdx is String ? int.tryParse(rawIdx.trim()) ?? 0 : 0);
+
     return QuizQuestionDraft(
-      question: (json['question'] as String?) ?? '',
-      options: rawOptions.map((item) => item.toString()).toList(growable: false),
-      correctIndex: (json['correct_index'] as num?)?.toInt() ?? 0,
-      explanation: (json['explanation'] as String?) ?? '',
+      question: json['question'] is String ? json['question'] as String : '',
+      options:
+          rawOptions.map((item) => item.toString()).toList(growable: false),
+      correctIndex: safeIdx,
+      explanation:
+          json['explanation'] is String ? json['explanation'] as String : '',
     );
   }
 
@@ -57,23 +66,36 @@ class CourseBuilderResult {
   final QuotaUsage? quota;
 
   factory CourseBuilderResult.fromJson(Map<String, dynamic> json) {
-    final draft = (json['draft'] as Map<String, dynamic>?) ?? const {};
-    final takeaways = (draft['key_takeaways'] as List<dynamic>?) ?? const [];
-    final rawQuestions = (draft['questions'] as List<dynamic>?) ?? const [];
+    final rawDraft = json['draft'];
+    final draft = rawDraft is Map
+        ? Map<String, dynamic>.from(rawDraft)
+        : const <String, dynamic>{};
+    final takeaways = draft['key_takeaways'] is List
+        ? draft['key_takeaways'] as List<dynamic>
+        : const <dynamic>[];
+    final rawQuestions = draft['questions'] is List
+        ? draft['questions'] as List<dynamic>
+        : const <dynamic>[];
+    final rawChunks = json['chunks_indexed'];
+    final safeChunks = rawChunks is num
+        ? rawChunks.toInt()
+        : (rawChunks is String ? int.tryParse(rawChunks.trim()) ?? 0 : 0);
+    final rawQuota = json['quota'];
 
     return CourseBuilderResult(
-      approvalId: (json['approval_id'] as String?) ?? '',
-      lessonId: (json['lesson_id'] as String?) ?? '',
-      chunksIndexed: (json['chunks_indexed'] as num?)?.toInt() ?? 0,
-      summary: (draft['summary'] as String?) ?? '',
+      approvalId:
+          json['approval_id'] is String ? json['approval_id'] as String : '',
+      lessonId: json['lesson_id'] is String ? json['lesson_id'] as String : '',
+      chunksIndexed: safeChunks,
+      summary: draft['summary'] is String ? draft['summary'] as String : '',
       keyTakeaways:
           takeaways.map((item) => item.toString()).toList(growable: false),
       questions: rawQuestions
-          .whereType<Map<String, dynamic>>()
-          .map(QuizQuestionDraft.fromJson)
+          .whereType<Map>()
+          .map((item) => QuizQuestionDraft.fromJson(Map<String, dynamic>.from(item)))
           .toList(growable: false),
-      quota: json['quota'] is Map<String, dynamic>
-          ? QuotaUsage.fromJson(json['quota'] as Map<String, dynamic>)
+      quota: rawQuota is Map
+          ? QuotaUsage.fromJson(Map<String, dynamic>.from(rawQuota))
           : null,
     );
   }
@@ -118,18 +140,33 @@ class TutorAnswerResult {
   final QuotaUsage? quota;
 
   factory TutorAnswerResult.fromJson(Map<String, dynamic> json) {
+    final rawMatched = json['matched_chunks_count'];
+    final safeMatched = rawMatched is num
+        ? rawMatched.toInt()
+        : (rawMatched is String ? int.tryParse(rawMatched.trim()) ?? 0 : 0);
+    final rawEscalate = json['should_escalate'];
+    final safeEscalate = rawEscalate is bool
+        ? rawEscalate
+        : (rawEscalate is String && rawEscalate.toLowerCase() == 'true');
+    final rawQuota = json['quota'];
+
     return TutorAnswerResult(
-      messageId: (json['message_id'] as String?) ?? '',
-      answer: (json['answer'] as String?) ?? '',
-      citedLessonTitle: json['cited_lesson_title'] as String?,
+      messageId:
+          json['message_id'] is String ? json['message_id'] as String : '',
+      answer: json['answer'] is String ? json['answer'] as String : '',
+      citedLessonTitle: json['cited_lesson_title'] is String
+          ? json['cited_lesson_title'] as String
+          : null,
       confidence: TutorConfidence.fromString(
-        (json['confidence'] as String?) ?? 'low',
+        json['confidence'] is String ? json['confidence'] as String : 'low',
       ),
-      shouldEscalate: (json['should_escalate'] as bool?) ?? false,
-      escalationApprovalId: json['escalation_approval_id'] as String?,
-      matchedChunksCount: (json['matched_chunks_count'] as num?)?.toInt() ?? 0,
-      quota: json['quota'] is Map<String, dynamic>
-          ? QuotaUsage.fromJson(json['quota'] as Map<String, dynamic>)
+      shouldEscalate: safeEscalate,
+      escalationApprovalId: json['escalation_approval_id'] is String
+          ? json['escalation_approval_id'] as String
+          : null,
+      matchedChunksCount: safeMatched,
+      quota: rawQuota is Map
+          ? QuotaUsage.fromJson(Map<String, dynamic>.from(rawQuota))
           : null,
     );
   }
@@ -150,13 +187,18 @@ class EngagementStats {
   final int inactiveCount;
   final int strugglingCount;
 
+  static int _asInt(Object? raw) {
+    if (raw is num) return raw.toInt();
+    if (raw is String) return int.tryParse(raw.trim()) ?? 0;
+    return 0;
+  }
+
   factory EngagementStats.fromJson(Map<String, dynamic> json) {
     return EngagementStats(
-      totalEnrolled: (json['total_enrolled'] as num?)?.toInt() ?? 0,
-      averageCompletionPercent:
-          (json['average_completion_percent'] as num?)?.toInt() ?? 0,
-      inactiveCount: (json['inactive_count'] as num?)?.toInt() ?? 0,
-      strugglingCount: (json['struggling_count'] as num?)?.toInt() ?? 0,
+      totalEnrolled: _asInt(json['total_enrolled']),
+      averageCompletionPercent: _asInt(json['average_completion_percent']),
+      inactiveCount: _asInt(json['inactive_count']),
+      strugglingCount: _asInt(json['struggling_count']),
     );
   }
 }
@@ -213,27 +255,45 @@ class EngagementReportResult {
   final QuotaUsage? quota;
 
   factory EngagementReportResult.fromJson(Map<String, dynamic> json) {
-    final draft = (json['draft'] as Map<String, dynamic>?) ?? const {};
-    final rawStats = (json['stats'] as Map<String, dynamic>?) ?? const {};
-    final rawTargets =
-        (json['target_student_ids'] as List<dynamic>?) ?? const [];
-    final rawReminders =
-        (draft['personalized_reminders'] as List<dynamic>?) ?? const [];
+    final draft = json['draft'] is Map
+        ? Map<String, dynamic>.from(json['draft'] as Map)
+        : const <String, dynamic>{};
+    final rawStats = json['stats'] is Map
+        ? Map<String, dynamic>.from(json['stats'] as Map)
+        : const <String, dynamic>{};
+    final rawTargets = json['target_student_ids'] is List
+        ? json['target_student_ids'] as List<dynamic>
+        : const <dynamic>[];
+    final rawReminders = draft['personalized_reminders'] is List
+        ? draft['personalized_reminders'] as List<dynamic>
+        : const <dynamic>[];
+    final rawQuota = json['quota'];
 
     return EngagementReportResult(
-      approvalId: (json['approval_id'] as String?) ?? '',
+      approvalId:
+          json['approval_id'] is String ? json['approval_id'] as String : '',
       stats: EngagementStats.fromJson(rawStats),
       targetStudentIds:
           rawTargets.map((item) => item.toString()).toList(growable: false),
-      reminderTitle: (draft['reminder_title'] as String?) ?? '',
-      reminderBody: (draft['reminder_body'] as String?) ?? '',
-      weeklySummaryReport: (draft['weekly_summary_report'] as String?) ?? '',
+      reminderTitle: draft['reminder_title'] is String
+          ? draft['reminder_title'] as String
+          : '',
+      reminderBody: draft['reminder_body'] is String
+          ? draft['reminder_body'] as String
+          : '',
+      weeklySummaryReport: draft['weekly_summary_report'] is String
+          ? draft['weekly_summary_report'] as String
+          : '',
       personalizedReminders: rawReminders
-          .whereType<Map<String, dynamic>>()
-          .map(PersonalizedReminderDraft.fromJson)
+          .whereType<Map>()
+          .map(
+            (item) => PersonalizedReminderDraft.fromJson(
+              Map<String, dynamic>.from(item),
+            ),
+          )
           .toList(growable: false),
-      quota: json['quota'] is Map<String, dynamic>
-          ? QuotaUsage.fromJson(json['quota'] as Map<String, dynamic>)
+      quota: rawQuota is Map
+          ? QuotaUsage.fromJson(Map<String, dynamic>.from(rawQuota))
           : null,
     );
   }

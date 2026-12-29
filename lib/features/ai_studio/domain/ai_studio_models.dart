@@ -37,11 +37,19 @@ class QuotaUsage {
 
   int get remaining => (limit - used).clamp(0, limit);
 
+  static int _safeInt(Object? raw) {
+    if (raw is num) return raw.toInt();
+    if (raw is String) return int.tryParse(raw.trim()) ?? 0;
+    return 0;
+  }
+
   factory QuotaUsage.fromJson(Map<String, dynamic> json) {
     return QuotaUsage(
-      used: (json['used'] as num?)?.toInt() ?? 0,
-      limit: (json['limit'] as num?)?.toInt() ?? 0,
-      plan: SubscriptionPlan.fromString((json['plan'] as String?) ?? 'free'),
+      used: _safeInt(json['used']),
+      limit: _safeInt(json['limit']),
+      plan: SubscriptionPlan.fromString(
+        json['plan'] is String ? json['plan'] as String : 'free',
+      ),
     );
   }
 
@@ -68,14 +76,22 @@ class GenAiStudioResult {
   final QuotaUsage? quota;
 
   factory GenAiStudioResult.fromJson(Map<String, dynamic> json) {
+    final rawDraft = json['draft'];
+    final safeDraft = rawDraft is Map
+        ? Map<String, dynamic>.from(rawDraft)
+        : const <String, dynamic>{};
+    final rawQuota = json['quota'];
+
     return GenAiStudioResult(
-      approvalId: (json['approval_id'] as String?) ?? '',
-      mode: GenAiStudioMode.fromString((json['mode'] as String?) ?? 'outline'),
-      draft: Map<String, dynamic>.from(
-        (json['draft'] as Map?) ?? const <String, dynamic>{},
+      approvalId: json['approval_id'] is String
+          ? json['approval_id'] as String
+          : '',
+      mode: GenAiStudioMode.fromString(
+        json['mode'] is String ? json['mode'] as String : 'outline',
       ),
-      quota: json['quota'] is Map<String, dynamic>
-          ? QuotaUsage.fromJson(json['quota'] as Map<String, dynamic>)
+      draft: safeDraft,
+      quota: rawQuota is Map
+          ? QuotaUsage.fromJson(Map<String, dynamic>.from(rawQuota))
           : null,
     );
   }
