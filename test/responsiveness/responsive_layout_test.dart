@@ -314,7 +314,7 @@ class _ResponsiveStubBackend
   }) async {}
 
   @override
-  Future<List<UserProfile>> getAllProfiles() async => [if (user != null) user!];
+  Future<List<UserProfile>> getAllProfiles() async => [?user];
   @override
   Future<UserProfile> setUserSuspended({
     required String userId,

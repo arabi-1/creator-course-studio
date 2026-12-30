@@ -734,11 +734,16 @@ void main() {
     await tester.tap(find.text('Figma Design Systems Bootcamp'));
     await tester.pumpAndSettle();
 
+    ScaffoldMessenger.of(tester.element(find.text('Modules')))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Mark Complete'),
       160,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Mark Complete'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mark Complete'));
     await tester.pumpAndSettle();
 
