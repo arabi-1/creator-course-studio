@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:creator_course_studio/core/constants/app_constants.dart';
 import 'package:creator_course_studio/core/router/app_router.dart';
 import 'package:creator_course_studio/core/theme/app_theme.dart';
@@ -327,6 +329,61 @@ void main() {
       expect(find.text('HTML script tags are not allowed.'), findsOneWidget);
       expect(find.text('Enter 0 or a positive PKR amount.'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Automated Secret-Hygiene & Credential Leak Source Scan', () {
+    test(
+        'lib/, web/, and landing-page/ contain zero hardcoded Gemini, Supabase service_role, or JWT secrets',
+        () {
+      const scannedDirs = ['lib', 'web', 'landing-page'];
+      const textExtensions = {'.dart', '.html', '.css', '.js', '.json'};
+
+      final secretPatterns = <(String, RegExp)>[
+        ('Google / Gemini API key (AIza...)', RegExp(r'AIza[0-9A-Za-z\-_]{35}')),
+        ('Supabase secret key (sb_secret_...)', RegExp(r'sb_secret_[0-9A-Za-z\-_]{16,}')),
+        (
+          'Hardcoded JWT token (eyJhbGci...)',
+          RegExp(
+            r'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+',
+          ),
+        ),
+        ('Private sk- API token', RegExp(r'sk-[0-9A-Za-z]{32,}')),
+        (
+          'Hardcoded service_role assignment',
+          RegExp(r'service_role[\s:=]+["\x27][A-Za-z0-9\-_\.]{16,}'),
+        ),
+      ];
+
+      var scannedFileCount = 0;
+      for (final dirName in scannedDirs) {
+        final dir = Directory(dirName);
+        if (!dir.existsSync()) continue;
+
+        for (final entity in dir.listSync(recursive: true)) {
+          if (entity is! File) continue;
+          final lowerPath = entity.path.toLowerCase();
+          final matchesExt =
+              textExtensions.any((ext) => lowerPath.endsWith(ext));
+          if (!matchesExt) continue;
+
+          scannedFileCount += 1;
+          final content = entity.readAsStringSync();
+          for (final (label, pattern) in secretPatterns) {
+            expect(
+              pattern.hasMatch(content),
+              isFalse,
+              reason: 'Potential $label leak detected in ${entity.path}',
+            );
+          }
+        }
+      }
+
+      expect(scannedFileCount, greaterThan(25));
+
+      final gitignore = File('.gitignore').readAsStringSync();
+      expect(gitignore, contains('.env'));
+      expect(gitignore, contains('*.env'));
     });
   });
 }
