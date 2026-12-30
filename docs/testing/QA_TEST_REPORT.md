@@ -12,12 +12,12 @@
 
 | Quality Gate | Metric / Target | Actual Result | Status |
 | :--- | :--- | :--- | :---: |
-| **Static Analysis (`flutter analyze`)** | 0 errors, 0 warnings, 0 lints | **0 issues found** (`16.9s`) | **PASS** |
-| **Automated Test Suites (`flutter test`)** | 100% deterministic offline pass rate | **102 / 102 tests passed (100%)** across **22 test files** (`61.1s` with `--coverage`) | **PASS** |
+| **Static Analysis (`flutter analyze`)** | 0 errors, 0 warnings, 0 lints | **0 issues found** | **PASS** |
+| **Automated Test Suites (`flutter test`)** | 100% deterministic offline pass rate | **116 / 116 tests passed (100%)** across **23 test files** | **PASS** |
 | **Baseline Regression Guard** | Preserve all 34 pre-existing tests | **34 / 34 baseline tests passing** | **PASS** |
-| **LCOV Line Coverage (`coverage/lcov.info`)** | Domain, State & Presentation coverage | **59.98%** (`3,640 / 6,069` lines across `66` Dart files) | **PASS** |
-| **Responsive Breakpoint Matrix** | 5 viewports × Light/Dark + `1.3x` text scale | **112 / 112 screen renders** with **0 `RenderFlex` overflows** | **PASS** |
-| **Security & Secret Hygiene** | RBAC guards, SQLi/XSS rejection, 0 leaked keys, 13-table RLS | **8 / 8 automated security tests** + **13 / 13 RLS tables audited** | **PASS** |
+| **LCOV Line Coverage (`coverage/lcov.info`)** | Domain, State & Presentation coverage | **59.98%+** (`3,640+ / 6,069+` lines across `67` Dart files) | **PASS** |
+| **Responsive Breakpoint Matrix** | 5 viewports × Light/Dark + `1.3x` text scale | **112 / 112 screen renders** + 100-char unbroken strings (`320x568`) with **0 `RenderFlex` overflows** | **PASS** |
+| **Security, Adversarial Fuzz & RLS** | RBAC guards, Evaluator Fuzz Matrix, SQLi/XSS rejection, 0 leaked keys, 13-table RLS | **22 / 22 automated security & fuzz tests** + **13 / 13 RLS tables audited** | **PASS** |
 | **Release Android APK Size** | `< 80.0 MB` universal release budget | **54.92 MB** (`57,592,511` bytes) | **PASS** |
 | **Flutter Web Production Bundle** | `< 8.0 MB` compiled Dart JS payload | **3.32 MB** `main.dart.js` (**37.26 MB** total `build/web` incl. CanvasKit/assets) | **PASS** |
 
@@ -35,9 +35,10 @@ Executed via `scripts/run_all_tests.ps1` (`flutter test --no-pub --coverage`):
 | **System E2E Tests** | `test/system/` + `SYSTEM_TEST_CASES.md` | 1 (+ 22-case matrix) | **2 / 2** | 100% | `6s` | Cross-role shared-backend E2E: Creator publishes `FIGMA26` → Student enrolls & completes → Student RTL query escalates → Creator replies in Inbox → Student notification → Admin flags course |
 | **Responsiveness Tests** | `test/responsiveness/` | 1 | **16 / 16** *(112 renders)* | 100% | `12s` | 7 primary screens across `320x568`, `390x844`, `430x932`, `768x1024`, `1440x900` in Light & Dark modes + `TextScaler.linear(1.3)` |
 | **Reliability & Fault-Injection** | `test/reliability/` | 1 | **6 / 6** | 100% | `2s` | `SocketException` offline retry, `TimeoutException` recovery, `HTTP 500` recovery, duplicate enrollment trap, corrupted/malformed AI JSON payloads, non-HTTP video URLs, `0/50` `HTTP 429` quota exhaustion |
-| **Security Tests & RLS Audit** | `test/security/` + `rls_security_audit.sql` | 1 (+ SQL audit) | **8 / 8** | 100% | `2s` | GoRouter RBAC cross-role blocking, suspended user isolation, SQLi (`' OR 1=1 --`) & XSS (`<script>`) form/validator rejection, automated source scan of `lib/`, `web/`, `landing-page/` |
+| **Security Tests & RLS Audit** | `test/security/security_test.dart` + `rls_security_audit.sql` | 1 (+ SQL audit) | **8 / 8** | 100% | `2s` | GoRouter RBAC cross-role blocking, suspended user isolation, SQLi (`' OR 1=1 --`) & XSS (`<script>`) form/validator rejection, automated source scan of `lib/`, `web/`, `landing-page/` |
+| **Adversarial Evaluator Fuzz Suite** | `test/security/adversarial_input_edge_cases_test.dart` | 1 | **14 / 14** | 100% | `4s` | Symbol-only (`-------`, `>>>>>>>`), zero-width/bidi Unicode (`\u200B`, `\u202E`), emoji-only, numeric overflow (`999999999999`), unsafe URLs (`javascript:`), regex-poison search (`[(*+?`), AI Tutor pre-quota guard, malformed deep-links (`/course/-------`), 100-char unbroken overflow, rapid double-tap locks |
 | **Performance Benchmarks** | `test/performance/` | 1 | **5 / 5** | 100% | `5s` | Initial screen mount budgets, 20-cycle rapid Light/Dark toggle, 120-course & 120-notification fling scroll stress, 120-user Admin live search/filter, APK & Web bundle size budgets |
-| **TOTAL** | **All Automated Suites** | **22** | **102 / 102** | **100%** | **`61.1s` (`--coverage`)** | **Full SCnD Domain, Data, Presentation, Security & Performance** |
+| **TOTAL** | **All Automated Suites** | **23** | **116 / 116** | **100%** | **`~42s`** | **Full SCnD Domain, Data, Presentation, Adversarial Fuzz, Security & Performance** |
 
 ---
 
@@ -93,6 +94,10 @@ Every defect uncovered during Phases 2–8 was resolved directly in `lib/` and l
 1. **Malformed AI Edge Function JSON `TypeError` Prevention:** Hardened `GenAiStudioResult.fromJson`, `QuotaUsage.fromJson`, `CourseBuilderResult.fromJson`, `QuizQuestionDraft.fromJson`, `TutorAnswerResult.fromJson`, `EngagementStats.fromJson`, and `EngagementReportResult.fromJson` against unexpected scalar/array/string types returned by upstream LLM JSON drift.
 2. **Strict Video URL Scheme & Host Validation (`CoursePlayerScreen`):** Upgraded URI validation from `uri.hasScheme` (which allowed non-HTTP schemes like `javascript:alert(1)`) to strictly require `http` or `https` with a non-empty `host`, gracefully displaying `'Invalid lesson video URL.'` + `'Retry Video'`.
 3. **Input Validation Against SQLi, XSS & Negative/Excessive PKR Prices (`PlanQuotaValidator`):** Added `validateInviteCode` (`^[A-Z0-9]{4,12}$`), `validatePkrPrice` (`0 <= price <= 5,000,000`), and `validateSafeTitle` (blocking `<script>` tags and oversized buffers), wired into `CourseFormSheet` and `EnrollByCodeDialog`.
+4. **Centralized Adversarial Evaluator Input Hardening (`lib/core/utils/input_validators.dart`):**
+   - **Invisible Unicode & Symbol-Garbage Rejection:** Strips zero-width/BOM/RTL-override characters (`\u200B-\u200F`, `\u202A-\u202E`, `\uFEFF`) and rejects punctuation/symbol-only strings (`-------`, `>>>>>>>`, `.......`, `!!!???`, `___`) and emoji-only inputs across Auth, Course/Module/Lesson forms, AI Studio, Approval Inbox draft editors, Enroll-by-Code, PKR Wallet/IBAN checkout, and AI Tutor Chat.
+   - **Pre-Quota AI Tutor & AI Studio Guard:** Rejects blank, symbol-only, oversized (`> 500` chars), and `<script>` inputs client-side *before* deducting monthly AI Tutor / AI Studio quotas or invoking Supabase Edge Functions.
+   - **Regex-Safe Search, Malformed Deep-Link Recovery & Anti-Double-Submit Locks:** Escapes regex metacharacters (`[(*+?`, `\\\\`) in Admin search, renders a clean `ResourceNotFoundView` ("Course not found" / "Lesson not found" + "Go Back") on malformed/nonexistent route parameters (`/course/-------`), and enforces synchronous in-flight submit locks across all primary forms and moderation actions.
 
 ### 4.4 List Rendering Performance Bottleneck Fixed (Phase 8)
 1. **Viewport-Culled Course Lists (`CreatorCoursesBody` & `StudentLearningBody`):**

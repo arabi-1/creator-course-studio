@@ -100,3 +100,8 @@ node_modules/
 **/node_modules/
 dist/
 **/dist/
+
+# Local Stitch design export & scratch handoff notes
+stitch_creator_course_studio_mobile_app.zip
+stitch_creator_course_studio_mobile_app/
+result.md
