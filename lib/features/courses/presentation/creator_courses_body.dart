@@ -27,6 +27,7 @@ class CreatorCoursesBody extends ConsumerStatefulWidget {
 
 class _CreatorCoursesBodyState extends ConsumerState<CreatorCoursesBody> {
   bool _isRunningEngagement = false;
+  final Set<String> _togglingCourseIds = <String>{};
 
   Future<void> _confirmDelete(Course course) async {
     final confirmed = await showDialog<bool>(
@@ -70,6 +71,8 @@ class _CreatorCoursesBodyState extends ConsumerState<CreatorCoursesBody> {
   }
 
   Future<void> _togglePublish(Course course) async {
+    if (_togglingCourseIds.contains(course.id)) return;
+    setState(() => _togglingCourseIds.add(course.id));
     try {
       final updated =
           await ref.read(creatorCoursesProvider.notifier).togglePublish(course);
@@ -87,10 +90,13 @@ class _CreatorCoursesBodyState extends ConsumerState<CreatorCoursesBody> {
     } on AppException catch (error) {
       if (!mounted) return;
       _showError(error.message);
+    } finally {
+      if (mounted) setState(() => _togglingCourseIds.remove(course.id));
     }
   }
 
   Future<void> _runEngagementAgent(List<Course> courses) async {
+    if (_isRunningEngagement) return;
     if (courses.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

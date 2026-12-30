@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../../../../core/widgets/floating_coral_nav_bar.dart';
 import '../../../../core/widgets/studio_ui_components.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
@@ -39,14 +40,27 @@ class CourseBuilderScreen extends ConsumerStatefulWidget {
 
 class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
   String? _runningAgentLessonId;
+  bool _isSavingModule = false;
 
   String get courseId => widget.courseId;
 
+  void _navigateBack() {
+    if (Navigator.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.creatorDashboard);
+    }
+  }
+
   Future<void> _runCourseBuilderAgent(Lesson lesson) async {
-    if ((lesson.transcript?.trim().length ?? 0) < 30) {
+    if (_runningAgentLessonId != null) return;
+    final cleanTranscript =
+        InputValidators.sanitizeText(lesson.transcript, collapseNewlines: false);
+    if (cleanTranscript.length < 30 ||
+        !InputValidators.hasMeaningfulText(cleanTranscript, minAlphanumeric: 10)) {
       _showError(
         context,
-        'Add a transcript (at least 30 characters) to "${lesson.title}" before running the Course Builder Agent.',
+        'Add a meaningful transcript (at least 30 characters) to "${lesson.title}" before running the Course Builder Agent.',
       );
       return;
     }
@@ -95,6 +109,7 @@ class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
     BuildContext context, {
     Module? existingModule,
   }) async {
+    if (_isSavingModule) return;
     final controller = TextEditingController(text: existingModule?.title ?? '');
     final formKey = GlobalKey<FormState>();
 
@@ -109,16 +124,19 @@ class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
               controller: controller,
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
+              inputFormatters: InputValidators.standardTextFormatters(
+                maxLength: 100,
+              ),
               decoration: const InputDecoration(
                 labelText: 'Module title',
                 hintText: 'e.g. Module 1: Freelance Positioning',
               ),
-              validator: (value) {
-                if ((value?.trim() ?? '').length < 2) {
-                  return 'Enter a module title.';
-                }
-                return null;
-              },
+              validator: (value) => InputValidators.validateTitle(
+                value,
+                fieldLabel: 'module title',
+                minLength: 3,
+                maxLength: 100,
+              ),
             ),
           ),
           actions: [
@@ -130,7 +148,9 @@ class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
               style: FilledButton.styleFrom(minimumSize: const Size(96, 42)),
               onPressed: () {
                 if (formKey.currentState!.validate()) {
-                  Navigator.of(context).pop(controller.text.trim());
+                  Navigator.of(context).pop(
+                    InputValidators.sanitizeText(controller.text),
+                  );
                 }
               },
               child: Text(existingModule == null ? 'Add' : 'Save'),
@@ -142,6 +162,7 @@ class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
 
     if (confirmedTitle == null || confirmedTitle.isEmpty) return;
 
+    setState(() => _isSavingModule = true);
     try {
       final notifier = ref.read(courseDetailProvider(courseId).notifier);
       if (existingModule == null) {
@@ -158,6 +179,8 @@ class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
     } catch (_) {
       if (!context.mounted) return;
       _showError(context, 'Could not save module.');
+    } finally {
+      if (mounted) setState(() => _isSavingModule = false);
     }
   }
 
@@ -245,7 +268,13 @@ class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final detailAsync = ref.watch(courseDetailProvider(courseId));
+    final isRouteIdValid = InputValidators.isValidRouteId(courseId);
+    final detailAsync = isRouteIdValid
+        ? ref.watch(courseDetailProvider(courseId))
+        : AsyncValue<CourseDetail>.error(
+            const NotFoundException('Invalid or malformed course link.'),
+            StackTrace.empty,
+          );
     final analytics = ref.watch(creatorAnalyticsProvider).valueOrNull ??
         CreatorAnalytics.empty;
     final textTheme = Theme.of(context).textTheme;
@@ -260,12 +289,13 @@ class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
           child: Divider(height: 1, color: colors.outline),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: () =>
-                ref.read(courseDetailProvider(courseId).notifier).refresh(),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
+          if (isRouteIdValid)
+            IconButton(
+              tooltip: 'Refresh',
+              onPressed: () =>
+                  ref.read(courseDetailProvider(courseId).notifier).refresh(),
+              icon: const Icon(Icons.refresh_rounded),
+            ),
           const Padding(
             padding: EdgeInsets.only(right: 12),
             child: ThemeToggleButton(),
@@ -276,36 +306,48 @@ class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.error_outline_rounded,
-                  color: colors.onErrorSurface,
-                  size: 44,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  error is AppException
-                      ? error.message
-                      : 'Failed to load course details.',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  onPressed: () => ref
-                      .read(courseDetailProvider(courseId).notifier)
-                      .refresh(),
-                  child: const Text('Retry'),
-                ),
-              ],
+        error: (error, _) {
+          if (!isRouteIdValid ||
+              error is NotFoundException ||
+              error is StateError) {
+            return ResourceNotFoundView(
+              title: 'Course not found',
+              message:
+                  'This course link is invalid or the course no longer exists.',
+              onGoBack: _navigateBack,
+            );
+          }
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    color: colors.onErrorSurface,
+                    size: 44,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    error is AppException
+                        ? error.message
+                        : 'Failed to load course details.',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: () => ref
+                        .read(courseDetailProvider(courseId).notifier)
+                        .refresh(),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
         data: (detail) => _buildContent(context, detail),
       ),
       bottomNavigationBar: FloatingCoralNavBar(
@@ -368,7 +410,12 @@ class _CourseBuilderScreenState extends ConsumerState<CourseBuilderScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(course.title, style: textTheme.headlineMedium),
+                            Text(
+                              course.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.headlineMedium,
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               '${detail.modules.length} modules • ${detail.totalLessonCount} lessons',
@@ -618,7 +665,12 @@ class _ModuleAccordionCard extends StatelessWidget {
           initiallyExpanded: initiallyExpanded,
           tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          title: Text(entry.module.title, style: textTheme.titleMedium),
+          title: Text(
+            entry.module.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleMedium,
+          ),
           subtitle: Text(
             '${entry.lessons.length} ${entry.lessons.length == 1 ? 'lesson' : 'lessons'}',
             style: textTheme.bodySmall?.copyWith(

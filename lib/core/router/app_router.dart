@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,6 +21,7 @@ import '../../features/dashboard/presentation/creator_dashboard_placeholder_scre
 import '../../features/dashboard/presentation/notifications_screen.dart';
 import '../../features/dashboard/presentation/student_dashboard_placeholder_screen.dart';
 import '../constants/app_constants.dart';
+import '../widgets/studio_ui_components.dart';
 
 /// Bridges Riverpod auth state changes into [GoRouter.refreshListenable] so
 /// the router evaluates redirects without being recreated.
@@ -48,6 +50,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: AppRoutes.splash,
     debugLogDiagnostics: kDebugMode,
     refreshListenable: refreshNotifier,
+    errorBuilder: (context, state) {
+      final profile = ref.read(authControllerProvider).valueOrNull;
+      final fallback = profile?.role.homeRoute ?? AppRoutes.login;
+      return Scaffold(
+        body: SafeArea(
+          child: ResourceNotFoundView(
+            title: 'Page not found',
+            message: 'The link you opened is invalid or no longer available.',
+            onGoBack: () => context.go(fallback),
+          ),
+        ),
+      );
+    },
     redirect: (context, state) {
       final authState = ref.read(authControllerProvider);
       final location = state.matchedLocation;

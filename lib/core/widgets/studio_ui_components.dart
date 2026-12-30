@@ -295,3 +295,74 @@ class StudioSegmentedTabs<T> extends StatelessWidget {
     );
   }
 }
+
+/// Clean fallback view displayed when a deep-linked route parameter (`courseId`
+/// or `lessonId`) is malformed (e.g. `/course/-------`) or does not exist.
+class ResourceNotFoundView extends StatelessWidget {
+  const ResourceNotFoundView({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.onGoBack,
+  });
+
+  final String title;
+  final String message;
+  final VoidCallback onGoBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colors = context.studioColors;
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: colors.coralSurface,
+                      borderRadius: BorderRadius.circular(AppRadii.lg),
+                    ),
+                    child: Icon(
+                      Icons.search_off_rounded,
+                      color: colors.onCoralSurface,
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 18),
+                  ElevatedButton.icon(
+                    onPressed: onGoBack,
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('Go Back'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

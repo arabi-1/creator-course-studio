@@ -27,9 +27,22 @@ class QuotaExceededException extends AppException {
   const QuotaExceededException(super.message, {super.code});
 }
 
+/// Thrown when a requested course, module, lesson, or route resource does not exist.
+class NotFoundException extends AppException {
+  const NotFoundException(super.message, {super.code, super.cause});
+}
+
 /// Converts raw SDK / network errors into user-friendly [AppException]s.
 AppException mapToAppException(Object error) {
   if (error is AppException) return error;
+
+  if (error is StateError) {
+    return NotFoundException(
+      'The requested course or lesson could not be found.',
+      code: 'not_found',
+      cause: error,
+    );
+  }
 
   if (error is AuthException) {
     final normalized = error.message.toLowerCase();
@@ -62,6 +75,13 @@ AppException mapToAppException(Object error) {
   }
 
   if (error is PostgrestException) {
+    if (error.code == 'PGRST116' || error.code == '22P02') {
+      return NotFoundException(
+        'The requested course or lesson could not be found.',
+        code: error.code,
+        cause: error,
+      );
+    }
     return AppException(
       error.message.isNotEmpty
           ? error.message

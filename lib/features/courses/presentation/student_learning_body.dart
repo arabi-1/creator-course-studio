@@ -55,11 +55,15 @@ class StudentLearningBody extends ConsumerWidget {
                           children: [
                             Text(
                               'Welcome, ${profile?.displayName ?? 'Student'}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: textTheme.headlineMedium,
                             ),
                             const SizedBox(height: 2),
                             Text(
                               profile?.email ?? 'Keep your learning streak going.',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: textTheme.bodySmall,
                             ),
                           ],

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import 'auth_providers.dart';
 import 'widgets/auth_brand_header.dart';
 
@@ -31,12 +32,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSubmitting = true);
     try {
       await ref.read(authControllerProvider.notifier).signIn(
-            email: _emailController.text.trim(),
+            email: InputValidators.sanitizeText(_emailController.text),
             password: _passwordController.text,
           );
     } on AppException catch (error) {
@@ -93,22 +95,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               autofillHints: const [AutofillHints.email],
+                              inputFormatters:
+                                  InputValidators.standardTextFormatters(
+                                maxLength: 254,
+                              ),
                               decoration: const InputDecoration(
                                 labelText: 'Email address',
                                 hintText: 'you@example.pk',
                                 prefixIcon: Icon(Icons.mail_outline_rounded),
                               ),
-                              validator: (value) {
-                                final text = value?.trim() ?? '';
-                                if (text.isEmpty) {
-                                  return 'Please enter your email address.';
-                                }
-                                if (!text.contains('@') ||
-                                    !text.contains('.')) {
-                                  return 'Enter a valid email address.';
-                                }
-                                return null;
-                              },
+                              validator: InputValidators.validateEmail,
                             ),
                             const SizedBox(height: 14),
                             TextFormField(
@@ -117,6 +113,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               obscureText: _obscurePassword,
                               textInputAction: TextInputAction.done,
                               autofillHints: const [AutofillHints.password],
+                              inputFormatters:
+                                  InputValidators.standardTextFormatters(
+                                maxLength: 128,
+                              ),
                               onFieldSubmitted: (_) => _handleLogin(),
                               decoration: InputDecoration(
                                 labelText: 'Password',
@@ -136,15 +136,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                 ),
                               ),
-                              validator: (value) {
-                                if ((value ?? '').isEmpty) {
-                                  return 'Please enter your password.';
-                                }
-                                if ((value ?? '').length < 6) {
-                                  return 'Password must be at least 6 characters.';
-                                }
-                                return null;
-                              },
+                              validator: (value) =>
+                                  InputValidators.validatePassword(
+                                value,
+                                minLength: 6,
+                              ),
                             ),
                             const SizedBox(height: 22),
                             ElevatedButton(

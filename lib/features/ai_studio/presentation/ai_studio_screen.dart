@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../../../../core/widgets/floating_coral_nav_bar.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../agents/presentation/ai_service_providers.dart';
@@ -30,6 +31,7 @@ class AiStudioScreen extends ConsumerStatefulWidget {
 }
 
 class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _inputController = TextEditingController();
 
   String? _selectedCourseId;
@@ -47,20 +49,21 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
   }
 
   Future<void> _generate() async {
+    if (_isGenerating) return;
     final courseId = _selectedCourseId;
-    final input = _inputController.text.trim();
 
     if (courseId == null) {
       _showSnack('Please select a course first.', isError: true);
       return;
     }
-    if (input.length < 10) {
-      _showSnack(
-        'Enter a topic or lesson transcript (at least 10 characters).',
-        isError: true,
-      );
+    if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
+
+    final input = InputValidators.sanitizeText(
+      _inputController.text,
+      collapseNewlines: false,
+    );
 
     setState(() {
       _isGenerating = true;
@@ -426,22 +429,38 @@ class _AiStudioScreenState extends ConsumerState<AiStudioScreen> {
                         style: textTheme.titleSmall,
                       ),
                       const SizedBox(height: 10),
-                      TextFormField(
-                        controller: _inputController,
-                        enabled: !_isGenerating,
-                        maxLines: 5,
-                        decoration: InputDecoration(
-                          hintText: switch (_selectedMode) {
-                            GenAiStudioMode.outline =>
-                              'Describe your course topic, target Pakistani audience, and outcomes...',
-                            GenAiStudioMode.summary =>
-                              'Paste the lesson transcript or key talking points to summarize...',
-                            GenAiStudioMode.quiz =>
-                              'Paste the lesson transcript to generate 3-5 MCQs...',
-                            GenAiStudioMode.promoCaption =>
-                              'Describe the course hook, PKR price, and invite code to craft social copy...',
-                          },
-                          alignLabelWithHint: true,
+                      Form(
+                        key: _formKey,
+                        child: TextFormField(
+                          controller: _inputController,
+                          enabled: !_isGenerating,
+                          maxLines: 5,
+                          inputFormatters:
+                              InputValidators.standardTextFormatters(
+                            maxLength: 10000,
+                            singleLine: false,
+                          ),
+                          validator: (value) =>
+                              InputValidators.validateTranscript(
+                            value,
+                            fieldLabel: 'topic brief or transcript',
+                            minLength: 10,
+                            maxLength: 10000,
+                            required: true,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: switch (_selectedMode) {
+                              GenAiStudioMode.outline =>
+                                'Describe your course topic, target Pakistani audience, and outcomes...',
+                              GenAiStudioMode.summary =>
+                                'Paste the lesson transcript or key talking points to summarize...',
+                              GenAiStudioMode.quiz =>
+                                'Paste the lesson transcript to generate 3-5 MCQs...',
+                              GenAiStudioMode.promoCaption =>
+                                'Describe the course hook, PKR price, and invite code to craft social copy...',
+                            },
+                            alignLabelWithHint: true,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),

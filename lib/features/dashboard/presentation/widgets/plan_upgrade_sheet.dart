@@ -57,6 +57,7 @@ class _PlanUpgradeSheetState extends ConsumerState<PlanUpgradeSheet> {
   }
 
   Future<void> _confirmUpgrade() async {
+    if (_isUpdating) return;
     final target = _selectedPlan;
     if (target == null) return;
 

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../../../../core/widgets/floating_coral_nav_bar.dart';
 import '../../../../core/widgets/studio_ui_components.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
@@ -28,6 +29,7 @@ class ApprovalInboxScreen extends ConsumerStatefulWidget {
 
 class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
   ApprovalStatus _selectedFilter = ApprovalStatus.pending;
+  final Set<String> _rejectingIds = <String>{};
 
   Future<void> _openReviewSheet(ApprovalItem item) async {
     await showModalBottomSheet<void>(
@@ -38,6 +40,8 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
   }
 
   Future<void> _quickReject(ApprovalItem item) async {
+    if (_rejectingIds.contains(item.id)) return;
+    setState(() => _rejectingIds.add(item.id));
     try {
       await ref.read(approvalInboxProvider.notifier).rejectItem(item);
       if (!mounted) return;
@@ -56,6 +60,8 @@ class _ApprovalInboxScreenState extends ConsumerState<ApprovalInboxScreen> {
           backgroundColor: colors.errorSurface,
         ),
       );
+    } finally {
+      if (mounted) setState(() => _rejectingIds.remove(item.id));
     }
   }
 
@@ -343,7 +349,12 @@ class _InboxCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(item.title, style: textTheme.titleMedium),
+              Text(
+                item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleMedium,
+              ),
               const SizedBox(height: 4),
               Text(
                 _previewDescription(item),
@@ -450,6 +461,7 @@ class _ApprovalReviewSheet extends ConsumerStatefulWidget {
 }
 
 class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
+  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _primaryTextController;
   late final TextEditingController _secondaryTextController;
   bool _isBusy = false;
@@ -510,43 +522,56 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
     final copy = Map<String, dynamic>.from(item.payload);
     switch (item.agentType) {
       case ApprovalAgentType.courseBuilder:
-        copy['summary'] = _primaryTextController.text.trim();
-        final rawQuestions = _secondaryTextController.text.trim();
+        copy['summary'] = InputValidators.sanitizeText(
+          _primaryTextController.text,
+          collapseNewlines: false,
+        );
+        final rawQuestions = InputValidators.sanitizeText(
+          _secondaryTextController.text,
+          collapseNewlines: false,
+        );
         if (rawQuestions.isNotEmpty) {
-          try {
-            final parsed = jsonDecode(rawQuestions);
-            if (parsed is List) {
-              copy['questions'] = parsed;
-            }
-          } catch (_) {
-            throw const AppException(
-              'Quiz JSON is invalid. Please fix JSON syntax before approving.',
-            );
+          final quizErr =
+              InputValidators.validateApprovalQuizJson(rawQuestions);
+          if (quizErr != null) {
+            throw AppException(quizErr);
+          }
+          final parsed = jsonDecode(rawQuestions);
+          if (parsed is List) {
+            copy['questions'] = parsed;
           }
         }
       case ApprovalAgentType.genaiStudio:
         final mode = (copy['mode'] as String?) ?? '';
         if (mode == 'summary' && copy['draft'] is Map) {
           final draftCopy = Map<String, dynamic>.from(copy['draft'] as Map);
-          draftCopy['summary'] = _primaryTextController.text.trim();
+          draftCopy['summary'] = InputValidators.sanitizeText(
+            _primaryTextController.text,
+            collapseNewlines: false,
+          );
           copy['draft'] = draftCopy;
         }
       case ApprovalAgentType.engagement:
-        copy['reminder_title'] = _primaryTextController.text.trim();
-        copy['reminder_body'] = _secondaryTextController.text.trim();
+        copy['reminder_title'] =
+            InputValidators.sanitizeText(_primaryTextController.text);
+        copy['reminder_body'] = InputValidators.sanitizeText(
+          _secondaryTextController.text,
+          collapseNewlines: false,
+        );
       case ApprovalAgentType.tutorEscalation:
-        final reply = _primaryTextController.text.trim();
-        if (reply.isEmpty) {
-          throw const AppException(
-            'Please enter a reply for the student before approving.',
-          );
-        }
+        final reply = InputValidators.sanitizeText(
+          _primaryTextController.text,
+          collapseNewlines: false,
+        );
         copy['creator_reply'] = reply;
     }
     return copy;
   }
 
   Future<void> _approve() async {
+    if (_isBusy) return;
+    if (!(_formKey.currentState?.validate() ?? true)) return;
+
     setState(() => _isBusy = true);
     try {
       final editedPayload = _buildEditedPayload();
@@ -571,6 +596,7 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
   }
 
   Future<void> _reject() async {
+    if (_isBusy) return;
     setState(() => _isBusy = true);
     try {
       await ref.read(approvalInboxProvider.notifier).rejectItem(item);
@@ -607,77 +633,85 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 14, 16, 24 + bottomInset),
       child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colors.outline,
-                  borderRadius: BorderRadius.circular(2),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outline,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(item.title, style: textTheme.headlineMedium),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: [
-                StudioPillBadge(
-                  label: item.agentType.label,
-                  variant: StudioBadgeVariant.ai,
-                ),
-                StudioPillBadge(
-                  label: item.status.label,
-                  variant: item.isPending
-                      ? StudioBadgeVariant.coral
-                      : (item.status == ApprovalStatus.approved
-                          ? StudioBadgeVariant.success
-                          : StudioBadgeVariant.error),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ..._buildAgentFields(context, editable),
-            const SizedBox(height: 18),
-            if (item.isPending)
-              Row(
+              const SizedBox(height: 14),
+              Text(
+                item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: colors.errorSurface,
-                        foregroundColor: colors.onErrorSurface,
-                        side: BorderSide.none,
-                      ),
-                      onPressed: _isBusy ? null : _reject,
-                      child: const Text('Reject'),
-                    ),
+                  StudioPillBadge(
+                    label: item.agentType.label,
+                    variant: StudioBadgeVariant.ai,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      onPressed: _isBusy ? null : _approve,
-                      child: _isBusy
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: AppColors.onPrimary,
-                              ),
-                            )
-                          : Text(_approveButtonLabel()),
-                    ),
+                  StudioPillBadge(
+                    label: item.status.label,
+                    variant: item.isPending
+                        ? StudioBadgeVariant.coral
+                        : (item.status == ApprovalStatus.approved
+                            ? StudioBadgeVariant.success
+                            : StudioBadgeVariant.error),
                   ),
                 ],
               ),
-          ],
+              const SizedBox(height: 16),
+              ..._buildAgentFields(context, editable),
+              const SizedBox(height: 18),
+              if (item.isPending)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: colors.errorSurface,
+                          foregroundColor: colors.onErrorSurface,
+                          side: BorderSide.none,
+                        ),
+                        onPressed: _isBusy ? null : _reject,
+                        child: const Text('Reject'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        onPressed: _isBusy ? null : _approve,
+                        child: _isBusy
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: AppColors.onPrimary,
+                                ),
+                              )
+                            : Text(_approveButtonLabel()),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -704,6 +738,16 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
             controller: _primaryTextController,
             enabled: editable,
             maxLines: 4,
+            inputFormatters: InputValidators.standardTextFormatters(
+              maxLength: 2000,
+              singleLine: false,
+            ),
+            validator: (value) => InputValidators.validateDescription(
+              value,
+              fieldLabel: 'lesson summary',
+              minLength: 5,
+              maxLength: 2000,
+            ),
             decoration: const InputDecoration(
               labelText: 'Lesson Summary (published to lesson on approval)',
               alignLabelWithHint: true,
@@ -715,6 +759,11 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
             enabled: editable,
             maxLines: 7,
             style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            inputFormatters: InputValidators.standardTextFormatters(
+              maxLength: 10000,
+              singleLine: false,
+            ),
+            validator: InputValidators.validateApprovalQuizJson,
             decoration: const InputDecoration(
               labelText: 'Quiz MCQs JSON (published to quizzes on approval)',
               alignLabelWithHint: true,
@@ -729,6 +778,18 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
             controller: _primaryTextController,
             enabled: editable && mode == 'summary',
             maxLines: 8,
+            inputFormatters: InputValidators.standardTextFormatters(
+              maxLength: 5000,
+              singleLine: false,
+            ),
+            validator: mode == 'summary'
+                ? (value) => InputValidators.validateDescription(
+                      value,
+                      fieldLabel: 'summary draft',
+                      minLength: 5,
+                      maxLength: 2000,
+                    )
+                : null,
             decoration: InputDecoration(
               labelText: 'AI Studio Output ($mode)',
               alignLabelWithHint: true,
@@ -785,6 +846,15 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
           TextFormField(
             controller: _primaryTextController,
             enabled: editable,
+            inputFormatters: InputValidators.standardTextFormatters(
+              maxLength: 100,
+            ),
+            validator: (value) => InputValidators.validateTitle(
+              value,
+              fieldLabel: 'reminder title',
+              minLength: 3,
+              maxLength: 100,
+            ),
             decoration: const InputDecoration(labelText: 'Reminder Title'),
           ),
           const SizedBox(height: 12),
@@ -792,6 +862,16 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
             controller: _secondaryTextController,
             enabled: editable,
             maxLines: 4,
+            inputFormatters: InputValidators.standardTextFormatters(
+              maxLength: 2000,
+              singleLine: false,
+            ),
+            validator: (value) => InputValidators.validateDescription(
+              value,
+              fieldLabel: 'reminder message',
+              minLength: 5,
+              maxLength: 2000,
+            ),
             decoration: const InputDecoration(
               labelText: 'Reminder Message',
               alignLabelWithHint: true,
@@ -829,6 +909,16 @@ class _ApprovalReviewSheetState extends ConsumerState<_ApprovalReviewSheet> {
             controller: _primaryTextController,
             enabled: editable,
             maxLines: 4,
+            inputFormatters: InputValidators.standardTextFormatters(
+              maxLength: 2000,
+              singleLine: false,
+            ),
+            validator: (value) => InputValidators.validateDescription(
+              value,
+              fieldLabel: 'student reply',
+              minLength: 5,
+              maxLength: 2000,
+            ),
             decoration: const InputDecoration(
               labelText:
                   'Your Reply (sent to student notifications on approval)',

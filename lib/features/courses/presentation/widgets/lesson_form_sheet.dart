@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../../domain/lesson.dart';
 import '../courses_providers.dart';
 import 'media_picker_helper.dart';
@@ -82,6 +83,7 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
   }
 
   Future<void> _uploadVideo() async {
+    if (_isSaving || _isUploadingVideo) return;
     setState(() => _isUploadingVideo = true);
     try {
       final picked = await pickMediaFile(type: FileType.video);
@@ -112,21 +114,31 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
   }
 
   Future<void> _submit() async {
+    if (_isSaving || _isUploadingVideo) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
     try {
-      final duration = int.tryParse(_durationController.text.trim()) ?? 0;
-      final videoUrl = _videoUrlController.text.trim();
-      final transcript = _transcriptController.text.trim();
-      final summary = _summaryController.text.trim();
+      final duration =
+          int.tryParse(InputValidators.sanitizeText(_durationController.text)) ??
+              0;
+      final cleanTitle = InputValidators.sanitizeText(_titleController.text);
+      final videoUrl = InputValidators.sanitizeText(_videoUrlController.text);
+      final transcript = InputValidators.sanitizeText(
+        _transcriptController.text,
+        collapseNewlines: false,
+      );
+      final summary = InputValidators.sanitizeText(
+        _summaryController.text,
+        collapseNewlines: false,
+      );
       final notifier = ref.read(courseDetailProvider(widget.courseId).notifier);
 
       final Lesson saved;
       if (_isEditing) {
         saved = await notifier.updateLesson(
           lessonId: widget.existingLesson!.id,
-          title: _titleController.text.trim(),
+          title: cleanTitle,
           videoUrl: videoUrl.isEmpty ? null : videoUrl,
           clearVideoUrl: videoUrl.isEmpty,
           durationSeconds: duration,
@@ -137,7 +149,7 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
       } else {
         saved = await notifier.addLesson(
           moduleId: widget.moduleId,
-          title: _titleController.text.trim(),
+          title: cleanTitle,
           videoUrl: videoUrl.isEmpty ? null : videoUrl,
           durationSeconds: duration,
           transcript: transcript.isEmpty ? null : transcript,
@@ -209,17 +221,20 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
                 controller: _titleController,
                 enabled: !_isSaving,
                 textCapitalization: TextCapitalization.sentences,
+                inputFormatters: InputValidators.standardTextFormatters(
+                  maxLength: 100,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Lesson title',
                   hintText: 'e.g. Positioning Your Freelance Niche',
                   prefixIcon: Icon(Icons.play_lesson_outlined),
                 ),
-                validator: (value) {
-                  if ((value?.trim() ?? '').length < 2) {
-                    return 'Enter a lesson title.';
-                  }
-                  return null;
-                },
+                validator: (value) => InputValidators.validateTitle(
+                  value,
+                  fieldLabel: 'lesson title',
+                  minLength: 3,
+                  maxLength: 100,
+                ),
               ),
               const SizedBox(height: 14),
               Row(
@@ -230,10 +245,18 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
                       controller: _videoUrlController,
                       enabled: !_isSaving && !_isUploadingVideo,
                       keyboardType: TextInputType.url,
+                      inputFormatters: InputValidators.standardTextFormatters(
+                        maxLength: 2048,
+                      ),
                       decoration: const InputDecoration(
                         labelText: 'Video URL (MP4)',
                         hintText: 'https://... or upload video',
                         prefixIcon: Icon(Icons.videocam_outlined),
+                      ),
+                      validator: (value) => InputValidators.validateHttpUrl(
+                        value,
+                        fieldLabel: 'video URL',
+                        required: false,
                       ),
                     ),
                   ),
@@ -265,18 +288,15 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
                 controller: _durationController,
                 enabled: !_isSaving,
                 keyboardType: TextInputType.number,
+                inputFormatters: InputValidators.standardTextFormatters(
+                  maxLength: 8,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Estimated duration (seconds)',
                   hintText: 'e.g. 420',
                   prefixIcon: Icon(Icons.timer_outlined),
                 ),
-                validator: (value) {
-                  final parsed = int.tryParse((value ?? '').trim());
-                  if (parsed == null || parsed < 0) {
-                    return 'Enter 0 or a positive number of seconds.';
-                  }
-                  return null;
-                },
+                validator: InputValidators.validateDurationSeconds,
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -284,10 +304,21 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
                 enabled: !_isSaving,
                 maxLines: 2,
                 textCapitalization: TextCapitalization.sentences,
+                inputFormatters: InputValidators.standardTextFormatters(
+                  maxLength: 2000,
+                  singleLine: false,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Lesson summary (optional)',
                   hintText: 'Key takeaways shown under the video player',
                   alignLabelWithHint: true,
+                ),
+                validator: (value) => InputValidators.validateDescription(
+                  value,
+                  fieldLabel: 'lesson summary',
+                  minLength: 5,
+                  maxLength: 2000,
+                  required: false,
                 ),
               ),
               const SizedBox(height: 14),
@@ -296,11 +327,22 @@ class _LessonFormSheetState extends ConsumerState<LessonFormSheet> {
                 enabled: !_isSaving,
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
+                inputFormatters: InputValidators.standardTextFormatters(
+                  maxLength: 10000,
+                  singleLine: false,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Lesson transcript (for AI Studio & AI Tutor)',
                   hintText:
                       'Paste or type the lesson transcript so AI agents can generate quizzes and ground tutor answers...',
                   alignLabelWithHint: true,
+                ),
+                validator: (value) => InputValidators.validateTranscript(
+                  value,
+                  fieldLabel: 'lesson transcript',
+                  minLength: 10,
+                  maxLength: 10000,
+                  required: false,
                 ),
               ),
               const SizedBox(height: 10),

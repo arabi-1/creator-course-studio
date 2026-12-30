@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../domain/user_role.dart';
 import 'auth_providers.dart';
 import 'widgets/auth_brand_header.dart';
@@ -35,13 +36,14 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   }
 
   Future<void> _handleSignUp() async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSubmitting = true);
     try {
       await ref.read(authControllerProvider.notifier).signUp(
-            fullName: _fullNameController.text.trim(),
-            email: _emailController.text.trim(),
+            fullName: InputValidators.sanitizeText(_fullNameController.text),
+            email: InputValidators.sanitizeText(_emailController.text),
             password: _passwordController.text,
             role: _selectedRole,
           );
@@ -158,17 +160,16 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                               textCapitalization: TextCapitalization.words,
                               textInputAction: TextInputAction.next,
                               autofillHints: const [AutofillHints.name],
+                              inputFormatters:
+                                  InputValidators.standardTextFormatters(
+                                maxLength: 60,
+                              ),
                               decoration: const InputDecoration(
                                 labelText: 'Full name',
                                 hintText: 'e.g. Zainab Tariq',
                                 prefixIcon: Icon(Icons.person_outline_rounded),
                               ),
-                              validator: (value) {
-                                if ((value?.trim() ?? '').length < 2) {
-                                  return 'Please enter your full name.';
-                                }
-                                return null;
-                              },
+                              validator: InputValidators.validateFullName,
                             ),
                             const SizedBox(height: 14),
                             TextFormField(
@@ -177,22 +178,16 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               autofillHints: const [AutofillHints.email],
+                              inputFormatters:
+                                  InputValidators.standardTextFormatters(
+                                maxLength: 254,
+                              ),
                               decoration: const InputDecoration(
                                 labelText: 'Email address',
                                 hintText: 'you@example.pk',
                                 prefixIcon: Icon(Icons.mail_outline_rounded),
                               ),
-                              validator: (value) {
-                                final text = value?.trim() ?? '';
-                                if (text.isEmpty) {
-                                  return 'Please enter your email address.';
-                                }
-                                if (!text.contains('@') ||
-                                    !text.contains('.')) {
-                                  return 'Enter a valid email address.';
-                                }
-                                return null;
-                              },
+                              validator: InputValidators.validateEmail,
                             ),
                             const SizedBox(height: 14),
                             TextFormField(
@@ -201,6 +196,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                               obscureText: _obscurePassword,
                               textInputAction: TextInputAction.done,
                               autofillHints: const [AutofillHints.newPassword],
+                              inputFormatters:
+                                  InputValidators.standardTextFormatters(
+                                maxLength: 128,
+                              ),
                               onFieldSubmitted: (_) => _handleSignUp(),
                               decoration: InputDecoration(
                                 labelText: 'Password',
@@ -220,13 +219,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                   ),
                                 ),
                               ),
-                              validator: (value) {
-                                final password = value ?? '';
-                                if (password.length < 8) {
-                                  return 'Password must be at least 8 characters.';
-                                }
-                                return null;
-                              },
+                              validator: (value) =>
+                                  InputValidators.validatePassword(
+                                value,
+                                minLength: 8,
+                              ),
                             ),
                             const SizedBox(height: 22),
                             ElevatedButton(

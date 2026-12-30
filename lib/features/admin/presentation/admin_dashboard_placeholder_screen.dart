@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../../../../core/widgets/studio_ui_components.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../auth/domain/user_profile.dart';
@@ -104,8 +105,11 @@ class _AdminUsersTab extends ConsumerStatefulWidget {
 class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
   String _searchQuery = '';
   UserRole? _roleFilter;
+  final Set<String> _busyUserIds = <String>{};
 
   Future<void> _toggleSuspend(UserProfile user) async {
+    if (_busyUserIds.contains(user.id)) return;
+    setState(() => _busyUserIds.add(user.id));
     try {
       final updated =
           await ref.read(adminUsersProvider.notifier).toggleSuspended(user);
@@ -131,6 +135,8 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
           backgroundColor: colors.errorSurface,
         ),
       );
+    } finally {
+      if (mounted) setState(() => _busyUserIds.remove(user.id));
     }
   }
 
@@ -148,8 +154,10 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextField(
-                onChanged: (value) =>
-                    setState(() => _searchQuery = value.trim().toLowerCase()),
+                inputFormatters: InputValidators.standardTextFormatters(
+                  maxLength: 120,
+                ),
+                onChanged: (value) => setState(() => _searchQuery = value),
                 decoration: const InputDecoration(
                   hintText: 'Search users by name or email...',
                   prefixIcon: Icon(Icons.search_rounded),
@@ -197,17 +205,18 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
                 if (_roleFilter != null && user.role != _roleFilter) {
                   return false;
                 }
-                if (_searchQuery.isNotEmpty) {
-                  final hay =
-                      '${user.fullName} ${user.email}'.toLowerCase();
-                  if (!hay.contains(_searchQuery)) return false;
-                }
-                return true;
+                return InputValidators.matchesSafeSearchQuery(
+                  haystack: '${user.fullName} ${user.email}',
+                  rawQuery: _searchQuery,
+                );
               }).toList(growable: false);
 
               if (filtered.isEmpty) {
                 return Center(
-                  child: Text('No matching users.', style: textTheme.bodyMedium),
+                  child: Text(
+                    'No results found.',
+                    style: textTheme.bodyMedium,
+                  ),
                 );
               }
 
@@ -237,10 +246,14 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
                                     children: [
                                       Text(
                                         user.displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: textTheme.titleSmall,
                                       ),
                                       Text(
                                         user.email,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: textTheme.bodySmall,
                                       ),
                                     ],
@@ -249,9 +262,10 @@ class _AdminUsersTabState extends ConsumerState<_AdminUsersTab> {
                                 Switch(
                                   value: !user.isSuspended,
                                   activeThumbColor: AppColors.success,
-                                  onChanged: isSelf
-                                      ? null
-                                      : (_) => _toggleSuspend(user),
+                                  onChanged:
+                                      (isSelf || _busyUserIds.contains(user.id))
+                                          ? null
+                                          : (_) => _toggleSuspend(user),
                                 ),
                               ],
                             ),
@@ -308,8 +322,42 @@ class _AdminCoursesTab extends ConsumerStatefulWidget {
 
 class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
   bool _flaggedOnly = false;
+  final Set<String> _busyCourseIds = <String>{};
+
+  Future<void> _toggleFlagged(AdminCourseItem item) async {
+    final id = item.course.id;
+    if (_busyCourseIds.contains(id)) return;
+    setState(() => _busyCourseIds.add(id));
+    try {
+      await ref.read(adminCoursesProvider.notifier).toggleFlagged(item);
+    } on AppException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _busyCourseIds.remove(id));
+    }
+  }
+
+  Future<void> _togglePublished(AdminCourseItem item) async {
+    final id = item.course.id;
+    if (_busyCourseIds.contains(id)) return;
+    setState(() => _busyCourseIds.add(id));
+    try {
+      await ref.read(adminCoursesProvider.notifier).togglePublished(item);
+    } on AppException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _busyCourseIds.remove(id));
+    }
+  }
 
   Future<void> _confirmDelete(AdminCourseItem item) async {
+    if (_busyCourseIds.contains(item.course.id)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -423,6 +471,7 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
                   itemBuilder: (context, index) {
                     final item = filtered[index];
                     final course = item.course;
+                    final isBusy = _busyCourseIds.contains(course.id);
 
                     return Card(
                       child: Padding(
@@ -430,11 +479,18 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(course.title, style: textTheme.titleMedium),
+                            Text(
+                              course.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleMedium,
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               'By ${item.creatorName} • Code: ${course.inviteCode} • '
                               '${course.isFree ? 'Free' : 'PKR ${course.pricePkr}'}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: textTheme.bodySmall,
                             ),
                             const SizedBox(height: 10),
@@ -466,19 +522,8 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
                                   style: OutlinedButton.styleFrom(
                                     minimumSize: const Size(0, 38),
                                   ),
-                                  onPressed: () async {
-                                    try {
-                                      await ref
-                                          .read(adminCoursesProvider.notifier)
-                                          .toggleFlagged(item);
-                                    } on AppException catch (error) {
-                                      if (!context.mounted) return;
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(content: Text(error.message)),
-                                      );
-                                    }
-                                  },
+                                  onPressed:
+                                      isBusy ? null : () => _toggleFlagged(item),
                                   icon: Icon(
                                     course.isFlagged
                                         ? Icons.flag_outlined
@@ -494,19 +539,9 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
                                   style: OutlinedButton.styleFrom(
                                     minimumSize: const Size(0, 38),
                                   ),
-                                  onPressed: () async {
-                                    try {
-                                      await ref
-                                          .read(adminCoursesProvider.notifier)
-                                          .togglePublished(item);
-                                    } on AppException catch (error) {
-                                      if (!context.mounted) return;
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(content: Text(error.message)),
-                                      );
-                                    }
-                                  },
+                                  onPressed: isBusy
+                                      ? null
+                                      : () => _togglePublished(item),
                                   icon: Icon(
                                     course.isPublished
                                         ? Icons.visibility_off_outlined
@@ -523,7 +558,8 @@ class _AdminCoursesTabState extends ConsumerState<_AdminCoursesTab> {
                                   style: TextButton.styleFrom(
                                     foregroundColor: AppColors.error,
                                   ),
-                                  onPressed: () => _confirmDelete(item),
+                                  onPressed:
+                                      isBusy ? null : () => _confirmDelete(item),
                                   icon: const Icon(
                                     Icons.delete_outline_rounded,
                                     size: 18,
@@ -556,11 +592,14 @@ class _AdminReportsTab extends ConsumerStatefulWidget {
 
 class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
   bool _openOnly = true;
+  final Set<String> _busyReportIds = <String>{};
 
   Future<void> _setReportStatus(
     ModerationReport report,
     ModerationReportStatus status,
   ) async {
+    if (_busyReportIds.contains(report.id)) return;
+    setState(() => _busyReportIds.add(report.id));
     try {
       await ref.read(adminReportsProvider.notifier).updateStatus(
             report: report,
@@ -582,6 +621,8 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
           backgroundColor: colors.errorSurface,
         ),
       );
+    } finally {
+      if (mounted) setState(() => _busyReportIds.remove(report.id));
     }
   }
 
@@ -659,6 +700,7 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     final report = filtered[index];
+                    final isReportBusy = _busyReportIds.contains(report.id);
                     return Card(
                       child: Padding(
                         padding: const EdgeInsets.all(14),
@@ -671,6 +713,8 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
                                   child: Text(
                                     report.courseTitle ??
                                         'Course ${report.courseId}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: textTheme.titleSmall,
                                   ),
                                 ),
@@ -693,6 +737,8 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
                             const SizedBox(height: 6),
                             Text(
                               'Reported by ${report.reporterName ?? report.reporterId}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: textTheme.bodySmall,
                             ),
                             const SizedBox(height: 8),
@@ -706,10 +752,13 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
                                       style: OutlinedButton.styleFrom(
                                         minimumSize: const Size(0, 40),
                                       ),
-                                      onPressed: () => _setReportStatus(
-                                        report,
-                                        ModerationReportStatus.dismissed,
-                                      ),
+                                      onPressed: isReportBusy
+                                          ? null
+                                          : () => _setReportStatus(
+                                                report,
+                                                ModerationReportStatus
+                                                    .dismissed,
+                                              ),
                                       child: const Text('Dismiss'),
                                     ),
                                   ),
@@ -719,10 +768,12 @@ class _AdminReportsTabState extends ConsumerState<_AdminReportsTab> {
                                       style: ElevatedButton.styleFrom(
                                         minimumSize: const Size(0, 40),
                                       ),
-                                      onPressed: () => _setReportStatus(
-                                        report,
-                                        ModerationReportStatus.resolved,
-                                      ),
+                                      onPressed: isReportBusy
+                                          ? null
+                                          : () => _setReportStatus(
+                                                report,
+                                                ModerationReportStatus.resolved,
+                                              ),
                                       child: const Text('Resolve'),
                                     ),
                                   ),

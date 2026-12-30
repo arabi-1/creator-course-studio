@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../../domain/course.dart';
-import '../../domain/plan_quota_validator.dart';
 import '../courses_providers.dart';
 import 'pkr_checkout_sheet.dart';
 
@@ -83,6 +83,7 @@ class _EnrollByCodeDialogState extends ConsumerState<_EnrollByCodeDialog> {
   }
 
   Future<void> _lookup() async {
+    if (_isSearching) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
@@ -92,7 +93,7 @@ class _EnrollByCodeDialogState extends ConsumerState<_EnrollByCodeDialog> {
 
     try {
       final normalizedCode =
-          PlanQuotaValidator.normalizeInviteCode(_codeController.text);
+          InputValidators.normalizeInviteCode(_codeController.text);
       final course = await ref
           .read(studentEnrolledCoursesProvider.notifier)
           .lookupCourseByCode(normalizedCode);
@@ -144,13 +145,16 @@ class _EnrollByCodeDialogState extends ConsumerState<_EnrollByCodeDialog> {
               autofocus: true,
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.done,
+              inputFormatters: InputValidators.standardTextFormatters(
+                maxLength: 24,
+              ),
               onFieldSubmitted: (_) => _lookup(),
               decoration: const InputDecoration(
                 labelText: 'Invite code',
                 hintText: 'PKAI2026',
                 prefixIcon: Icon(Icons.qr_code_rounded),
               ),
-              validator: PlanQuotaValidator.validateInviteCode,
+              validator: InputValidators.validateInviteCode,
             ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 10),

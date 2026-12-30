@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../../domain/course.dart';
-import '../../domain/plan_quota_validator.dart';
 import '../courses_providers.dart';
 import 'media_picker_helper.dart';
 
@@ -68,6 +68,7 @@ class _CourseFormSheetState extends ConsumerState<CourseFormSheet> {
   }
 
   Future<void> _uploadThumbnail() async {
+    if (_isSaving || _isUploadingThumbnail) return;
     setState(() => _isUploadingThumbnail = true);
     try {
       final picked = await pickMediaFile(type: FileType.image);
@@ -96,20 +97,28 @@ class _CourseFormSheetState extends ConsumerState<CourseFormSheet> {
   }
 
   Future<void> _submit() async {
+    if (_isSaving || _isUploadingThumbnail) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
     try {
-      final price = int.tryParse(_priceController.text.trim()) ?? 0;
-      final thumb = _thumbnailController.text.trim();
+      final price =
+          int.tryParse(InputValidators.sanitizeText(_priceController.text)) ??
+              0;
+      final thumb = InputValidators.sanitizeText(_thumbnailController.text);
+      final cleanTitle = InputValidators.sanitizeText(_titleController.text);
+      final cleanDesc = InputValidators.sanitizeText(
+        _descriptionController.text,
+        collapseNewlines: false,
+      );
       final controller = ref.read(creatorCoursesProvider.notifier);
 
       final Course result;
       if (_isEditing) {
         result = await controller.updateCourse(
           courseId: widget.existingCourse!.id,
-          title: _titleController.text.trim(),
-          description: _descriptionController.text.trim(),
+          title: cleanTitle,
+          description: cleanDesc,
           pricePkr: price,
           thumbnailUrl: thumb.isEmpty ? null : thumb,
           clearThumbnailUrl: thumb.isEmpty,
@@ -117,8 +126,8 @@ class _CourseFormSheetState extends ConsumerState<CourseFormSheet> {
         );
       } else {
         result = await controller.createCourse(
-          title: _titleController.text.trim(),
-          description: _descriptionController.text.trim(),
+          title: cleanTitle,
+          description: cleanDesc,
           pricePkr: price,
           thumbnailUrl: thumb.isEmpty ? null : thumb,
           isPublished: _isPublished,
@@ -190,16 +199,19 @@ class _CourseFormSheetState extends ConsumerState<CourseFormSheet> {
                 controller: _titleController,
                 enabled: !_isSaving,
                 textCapitalization: TextCapitalization.sentences,
+                inputFormatters: InputValidators.standardTextFormatters(
+                  maxLength: 100,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Course title',
                   hintText: 'e.g. Freelancing & AI Workflows in Pakistan',
                   prefixIcon: Icon(Icons.title_rounded),
                 ),
-                validator: (value) => PlanQuotaValidator.validateSafeTitle(
+                validator: (value) => InputValidators.validateTitle(
                   value,
+                  fieldLabel: 'course title',
                   minLength: 3,
-                  maxLength: 140,
-                  fieldLabel: 'title',
+                  maxLength: 100,
                 ),
               ),
               const SizedBox(height: 14),
@@ -208,31 +220,38 @@ class _CourseFormSheetState extends ConsumerState<CourseFormSheet> {
                 enabled: !_isSaving,
                 maxLines: 3,
                 textCapitalization: TextCapitalization.sentences,
+                inputFormatters: InputValidators.standardTextFormatters(
+                  maxLength: 2000,
+                  singleLine: false,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Description',
                   hintText:
                       'What will Pakistani learners achieve in this course?',
                   alignLabelWithHint: true,
                 ),
-                validator: (value) {
-                  if ((value?.trim() ?? '').isEmpty) {
-                    return 'Please provide a short course description.';
-                  }
-                  return null;
-                },
+                validator: (value) => InputValidators.validateDescription(
+                  value,
+                  fieldLabel: 'course description',
+                  minLength: 5,
+                  maxLength: 2000,
+                ),
               ),
               const SizedBox(height: 14),
               TextFormField(
                 controller: _priceController,
                 enabled: !_isSaving,
                 keyboardType: TextInputType.number,
+                inputFormatters: InputValidators.standardTextFormatters(
+                  maxLength: 12,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Price (PKR)',
-                  hintText: '0 for free, e.g. 2499',
+                  hintText: '0 for free, or 100 to 500000',
                   prefixText: 'PKR ',
                   prefixIcon: Icon(Icons.payments_outlined),
                 ),
-                validator: PlanQuotaValidator.validatePkrPrice,
+                validator: InputValidators.validatePkrPrice,
               ),
               const SizedBox(height: 14),
               Row(
@@ -243,10 +262,18 @@ class _CourseFormSheetState extends ConsumerState<CourseFormSheet> {
                       controller: _thumbnailController,
                       enabled: !_isSaving && !_isUploadingThumbnail,
                       keyboardType: TextInputType.url,
+                      inputFormatters: InputValidators.standardTextFormatters(
+                        maxLength: 2048,
+                      ),
                       decoration: const InputDecoration(
                         labelText: 'Thumbnail URL (optional)',
                         hintText: 'Paste image URL or upload',
                         prefixIcon: Icon(Icons.image_outlined),
+                      ),
+                      validator: (value) => InputValidators.validateHttpUrl(
+                        value,
+                        fieldLabel: 'thumbnail URL',
+                        required: false,
                       ),
                     ),
                   ),

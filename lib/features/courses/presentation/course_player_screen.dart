@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../../../../core/widgets/studio_ui_components.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
 import '../domain/course_aggregates.dart';
@@ -41,9 +42,18 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
   Timer? _progressTimer;
 
   bool _isInitializingPlayer = false;
+  bool _isTogglingComplete = false;
   String? _playerError;
   bool _markedCurrentLessonComplete = false;
   int _lastSavedSecond = -1;
+
+  void _navigateBack() {
+    if (Navigator.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.studentDashboard);
+    }
+  }
 
   @override
   void dispose() {
@@ -212,6 +222,8 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
     Lesson lesson,
     LessonProgress? currentProgress,
   ) async {
+    if (_isTogglingComplete) return;
+    setState(() => _isTogglingComplete = true);
     final nextCompleted = !(currentProgress?.completed ?? false);
     final posSec = _videoController?.value.isInitialized == true
         ? _videoController!.value.position.inSeconds
@@ -248,6 +260,8 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
           backgroundColor: colors.errorSurface,
         ),
       );
+    } finally {
+      if (mounted) setState(() => _isTogglingComplete = false);
     }
   }
 
@@ -265,9 +279,16 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final detailAsync = ref.watch(courseDetailProvider(widget.courseId));
-    final progressAsync =
-        ref.watch(courseLessonProgressProvider(widget.courseId));
+    final isRouteIdValid = InputValidators.isValidRouteId(widget.courseId);
+    final detailAsync = isRouteIdValid
+        ? ref.watch(courseDetailProvider(widget.courseId))
+        : AsyncValue<CourseDetail>.error(
+            const NotFoundException('Invalid or malformed course link.'),
+            StackTrace.empty,
+          );
+    final progressAsync = isRouteIdValid
+        ? ref.watch(courseLessonProgressProvider(widget.courseId))
+        : const AsyncValue<Map<String, LessonProgress>>.data({});
     final textTheme = Theme.of(context).textTheme;
     final colors = context.studioColors;
 
@@ -319,36 +340,48 @@ class _CoursePlayerScreenState extends ConsumerState<CoursePlayerScreen> {
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.error_outline_rounded,
-                  color: colors.onErrorSurface,
-                  size: 44,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  error is AppException
-                      ? error.message
-                      : 'Failed to load course lessons.',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  onPressed: () => ref
-                      .read(courseDetailProvider(widget.courseId).notifier)
-                      .refresh(),
-                  child: const Text('Retry'),
-                ),
-              ],
+        error: (error, _) {
+          if (!isRouteIdValid ||
+              error is NotFoundException ||
+              error is StateError) {
+            return ResourceNotFoundView(
+              title: 'Course not found',
+              message:
+                  'This course link is invalid or the course does not exist.',
+              onGoBack: _navigateBack,
+            );
+          }
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    color: colors.onErrorSurface,
+                    size: 44,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    error is AppException
+                        ? error.message
+                        : 'Failed to load course lessons.',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: () => ref
+                        .read(courseDetailProvider(widget.courseId).notifier)
+                        .refresh(),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
         data: (courseDetail) {
           final progressMap =
               progressAsync.valueOrNull ?? const <String, LessonProgress>{};
@@ -754,7 +787,12 @@ class _LessonSummaryCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(lesson.title, style: textTheme.titleMedium),
+                  child: Text(
+                    lesson.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 const StudioPillBadge(
@@ -839,7 +877,12 @@ class _CurriculumModuleAccordion extends StatelessWidget {
           initiallyExpanded: initiallyExpanded,
           tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          title: Text(entry.module.title, style: textTheme.titleMedium),
+          title: Text(
+            entry.module.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleMedium,
+          ),
           subtitle: Text(
             '${entry.lessons.length} ${entry.lessons.length == 1 ? 'lesson' : 'lessons'}',
             style: textTheme.bodySmall?.copyWith(

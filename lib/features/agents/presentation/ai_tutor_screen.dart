@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/input_validators.dart';
 import '../../../../core/widgets/studio_ui_components.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../auth/presentation/auth_providers.dart';
@@ -32,6 +34,7 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
 
   bool _isSending = false;
   String? _quotaWarning;
+  String? _inputError;
 
   @override
   void dispose() {
@@ -40,19 +43,39 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
     super.dispose();
   }
 
+  void _navigateBack() {
+    if (Navigator.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.studentDashboard);
+    }
+  }
+
   Future<void> _sendQuestion() async {
-    final text = _questionController.text.trim();
-    if (text.length < 3 || _isSending) return;
+    if (_isSending) return;
+
+    final validationError =
+        InputValidators.validateTutorQuestion(_questionController.text);
+    if (validationError != null) {
+      setState(() => _inputError = validationError);
+      return;
+    }
+
+    final cleanQuestion = InputValidators.sanitizeText(
+      _questionController.text,
+      collapseNewlines: false,
+    );
 
     setState(() {
       _isSending = true;
       _quotaWarning = null;
+      _inputError = null;
     });
 
     try {
       final result = await ref
           .read(tutorMessagesProvider(widget.courseId).notifier)
-          .askQuestion(text);
+          .askQuestion(cleanQuestion);
 
       _questionController.clear();
       _scrollToBottom();
@@ -106,6 +129,27 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isRouteIdValid = InputValidators.isValidRouteId(widget.courseId);
+    if (!isRouteIdValid) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('AI Course Tutor'),
+          actions: const [
+            Padding(
+              padding: EdgeInsets.only(right: 12),
+              child: ThemeToggleButton(),
+            ),
+          ],
+        ),
+        body: ResourceNotFoundView(
+          title: 'Course not found',
+          message:
+              'This course tutor link is invalid or the course does not exist.',
+          onGoBack: _navigateBack,
+        ),
+      );
+    }
+
     final messagesAsync = ref.watch(tutorMessagesProvider(widget.courseId));
     final courseTitle = ref
         .watch(courseDetailProvider(widget.courseId))
@@ -304,10 +348,21 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen> {
                       minLines: 1,
                       maxLines: 4,
                       textInputAction: TextInputAction.send,
+                      inputFormatters: InputValidators.standardTextFormatters(
+                        maxLength: 500,
+                        singleLine: false,
+                      ),
+                      onChanged: (_) {
+                        if (_inputError != null) {
+                          setState(() => _inputError = null);
+                        }
+                      },
                       onSubmitted: (_) => _sendQuestion(),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Ask about this course...',
-                        contentPadding: EdgeInsets.symmetric(
+                        errorText: _inputError,
+                        errorMaxLines: 2,
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 11,
                         ),
