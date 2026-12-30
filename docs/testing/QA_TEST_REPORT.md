@@ -15,10 +15,10 @@
 | **Static Analysis (`flutter analyze`)** | 0 errors, 0 warnings, 0 lints | **0 issues found** | **PASS** |
 | **Automated Test Suites (`flutter test`)** | 100% deterministic offline pass rate | **116 / 116 tests passed (100%)** across **23 test files** | **PASS** |
 | **Baseline Regression Guard** | Preserve all 34 pre-existing tests | **34 / 34 baseline tests passing** | **PASS** |
-| **LCOV Line Coverage (`coverage/lcov.info`)** | Domain, State & Presentation coverage | **59.98%+** (`3,640+ / 6,069+` lines across `67` Dart files) | **PASS** |
+| **LCOV Line Coverage (`coverage/lcov.info`)** | Domain, State & Presentation coverage | **61.30%** (`3,950 / 6,444` lines across `67` Dart files) | **PASS** |
 | **Responsive Breakpoint Matrix** | 5 viewports × Light/Dark + `1.3x` text scale | **112 / 112 screen renders** + 100-char unbroken strings (`320x568`) with **0 `RenderFlex` overflows** | **PASS** |
 | **Security, Adversarial Fuzz & RLS** | RBAC guards, Evaluator Fuzz Matrix, SQLi/XSS rejection, 0 leaked keys, 13-table RLS | **22 / 22 automated security & fuzz tests** + **13 / 13 RLS tables audited** | **PASS** |
-| **Release Android APK Size** | `< 80.0 MB` universal release budget | **54.92 MB** (`57,592,511` bytes) | **PASS** |
+| **Release Android APK Size** | `< 80.0 MB` universal release budget | **55.16 MB** (`57,838,547` bytes) | **PASS** |
 | **Flutter Web Production Bundle** | `< 8.0 MB` compiled Dart JS payload | **3.32 MB** `main.dart.js` (**37.26 MB** total `build/web` incl. CanvasKit/assets) | **PASS** |
 
 ---
@@ -55,18 +55,18 @@ No issues found! (ran in 14.6s)
 PASS: flutter analyze reported 0 issues (16.9s).
 
 [2/3] Running flutter test --no-pub --coverage across all suites...
-00:53 +102: All tests passed!
-PASS: 100% of Flutter test suites passed (61.1s).
+00:51 +116: All tests passed!
+PASS: 100% of Flutter test suites passed (59.0s).
 
 [3/3] Aggregating coverage and build artifact metrics...
 
 ============================================================
  LessonSpool QA Execution Summary
 ============================================================
- Static Analysis : PASS (0 issues, 16.9s)
- Test Suites     : PASS (22 test files, 61.1s)
- Line Coverage   : 59.98% (3640 / 6069 lines across 66 Dart files)
- Release APK     : 54.92 MB
+ Static Analysis : PASS (0 issues, 14.5s)
+ Test Suites     : PASS (23 test files, 116 / 116 passed)
+ Line Coverage   : 61.30% (3950 / 6444 lines across 67 Dart files)
+ Release APK     : 55.16 MB (57,838,547 bytes)
  Web Bundle      : 37.26 MB total (main.dart.js: 3.32 MB)
 ============================================================
 ```
@@ -118,6 +118,6 @@ Inspected `supabase/migrations/001_init.sql` and created repeatable verification
 
 ## 6. Coverage Breakdown (`coverage/lcov.info`)
 
-- **Overall Line Coverage:** **`59.98%`** (`3,640` lines hit / `6,069` total lines across `66` files).
-- **Domain Models, Validators, State Machines, Router & Primary Screens:** High coverage across `lib/core/` (`app_constants.dart`, `app_exception.dart`, `app_router.dart`, `app_theme.dart`, `theme_provider.dart`), domain models/validators, and all 7 primary Creator/Student/Admin screens.
+- **Overall Line Coverage:** **`61.30%`** (`3,950` lines hit / `6,444` total lines across `67` files — increased from the `59.98%` 102-test baseline).
+- **Domain Models, Validators, State Machines, Router & Primary Screens:** High coverage across `lib/core/` (`app_constants.dart`, `app_exception.dart`, `app_router.dart`, `app_theme.dart`, `theme_provider.dart`, `input_validators.dart`), domain models/validators, and all 7 primary Creator/Student/Admin screens.
 - **Uncovered Lines Context:** Remaining uncovered lines reside predominantly in live network SDK adapters (`supabase_auth_repository.dart`, `supabase_course_repository.dart`, `supabase_enrollment_repository.dart`, `supabase_approval_inbox_repository.dart`, `supabase_admin_repository.dart`, `media_picker_helper.dart`) which talk directly to remote PostgREST/Storage/FilePicker APIs and are substituted with deterministic offline fakes during `flutter test`.
