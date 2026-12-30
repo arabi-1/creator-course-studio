@@ -142,98 +142,103 @@ class StudentLearningBody extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 12),
-          enrolledAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              ),
-            ),
-            error: (error, _) => Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      color: colors.onErrorSurface,
-                      size: 36,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      error is AppException
-                          ? error.message
-                          : 'Could not load your enrolled courses.',
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => ref
-                          .read(studentEnrolledCoursesProvider.notifier)
-                          .refresh(),
-                      child: const Text('Retry'),
-                    ),
-                  ],
+          ...enrolledAsync.when<List<Widget>>(
+            loading: () => const [
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 ),
               ),
-            ),
+            ],
+            error: (error, _) => [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: colors.onErrorSurface,
+                        size: 36,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        error is AppException
+                            ? error.message
+                            : 'Could not load your enrolled courses.',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: () => ref
+                            .read(studentEnrolledCoursesProvider.notifier)
+                            .refresh(),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             data: (items) {
               if (items.isEmpty) {
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: colors.coralSurface,
-                            borderRadius: BorderRadius.circular(AppRadii.md),
+                return [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: colors.coralSurface,
+                              borderRadius: BorderRadius.circular(AppRadii.md),
+                            ),
+                            child: Icon(
+                              Icons.play_lesson_outlined,
+                              color: colors.onCoralSurface,
+                              size: 26,
+                            ),
                           ),
-                          child: Icon(
-                            Icons.play_lesson_outlined,
-                            color: colors.onCoralSurface,
-                            size: 26,
+                          const SizedBox(height: 14),
+                          Text(
+                            'No enrolled courses yet',
+                            style: textTheme.titleMedium,
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          'No enrolled courses yet',
-                          style: textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Enter a creator invite code (such as PKAI2026) to enroll and start watching lessons.',
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: () => showEnrollByCodeFlow(context, ref),
-                          icon: const Icon(Icons.qr_code_rounded, size: 18),
-                          label: const Text('Enroll by Invite Code'),
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          Text(
+                            'Enter a creator invite code (such as PKAI2026) to enroll and start watching lessons.',
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: () => showEnrollByCodeFlow(context, ref),
+                            icon: const Icon(Icons.qr_code_rounded, size: 18),
+                            label: const Text('Enroll by Invite Code'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                );
+                ];
               }
 
-              return Column(
-                children: [
-                  for (final item in items) ...[
-                    _EnrolledCourseCard(
+              return [
+                for (final item in items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _EnrolledCourseCard(
                       item: item,
                       onOpenPlayer: () => context.push(
                         '${AppRoutes.studentDashboard}/course/${item.course.id}',
                       ),
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                ],
-              );
+                  ),
+              ];
             },
           ),
         ],

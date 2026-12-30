@@ -405,94 +405,101 @@ class _CreatorCoursesBodyState extends ConsumerState<CreatorCoursesBody> {
             ],
           ),
           const SizedBox(height: 12),
-          coursesAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              ),
-            ),
-            error: (error, _) => Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      color: colors.onErrorSurface,
-                      size: 36,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      error is AppException
-                          ? error.message
-                          : 'Could not load your courses.',
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => ref
-                          .read(creatorCoursesProvider.notifier)
-                          .refresh(),
-                      child: const Text('Retry'),
-                    ),
-                  ],
+          ...coursesAsync.when<List<Widget>>(
+            loading: () => const [
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 ),
               ),
-            ),
+            ],
+            error: (error, _) => [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: colors.onErrorSurface,
+                        size: 36,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        error is AppException
+                            ? error.message
+                            : 'Could not load your courses.',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: () => ref
+                            .read(creatorCoursesProvider.notifier)
+                            .refresh(),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             data: (courseList) {
               if (courseList.isEmpty) {
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: colors.coralSurface,
-                            borderRadius: BorderRadius.circular(AppRadii.md),
+                return [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: colors.coralSurface,
+                              borderRadius: BorderRadius.circular(AppRadii.md),
+                            ),
+                            child: Icon(
+                              Icons.video_library_outlined,
+                              color: colors.onCoralSurface,
+                              size: 26,
+                            ),
                           ),
-                          child: Icon(
-                            Icons.video_library_outlined,
-                            color: colors.onCoralSurface,
-                            size: 26,
+                          const SizedBox(height: 14),
+                          Text(
+                            'Create your first course',
+                            style: textTheme.titleMedium,
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          'Create your first course',
-                          style: textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Turn your raw video lessons into a structured course with an instant student invite code.',
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: () async {
-                            final created = await showCourseFormSheet(context);
-                            if (created != null) {
-                              ref.invalidate(creatorAnalyticsProvider);
-                            }
-                          },
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text('Create Course'),
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          Text(
+                            'Turn your raw video lessons into a structured course with an instant student invite code.',
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: () async {
+                              final created = await showCourseFormSheet(context);
+                              if (created != null) {
+                                ref.invalidate(creatorAnalyticsProvider);
+                              }
+                            },
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Create Course'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                );
+                ];
               }
 
-              return Column(
-                children: [
-                  for (final course in courseList) ...[
-                    _CreatorCourseCard(
+              return [
+                for (final course in courseList)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _CreatorCourseCard(
                       course: course,
                       onOpenBuilder: () => context.push(
                         '${AppRoutes.creatorDashboard}/course/${course.id}',
@@ -509,10 +516,8 @@ class _CreatorCoursesBodyState extends ConsumerState<CreatorCoursesBody> {
                       onDelete: () => _confirmDelete(course),
                       onTogglePublish: () => _togglePublish(course),
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                ],
-              );
+                  ),
+              ];
             },
           ),
         ],
