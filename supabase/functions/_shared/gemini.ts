@@ -2,8 +2,8 @@ import { HttpError } from "./supabaseAdmin.ts";
 
 const GEMINI_API_BASE =
   "https://generativelanguage.googleapis.com/v1beta/models";
-const GENERATION_MODEL = "gemini-2.5-flash";
-const EMBEDDING_MODEL = "text-embedding-004";
+const GENERATION_MODEL = "gemini-3.5-flash-lite";
+const EMBEDDING_MODEL = "gemini-embedding-001";
 const EXPECTED_EMBEDDING_DIMENSIONS = 768;
 
 function getGeminiApiKey(): string {
@@ -43,7 +43,7 @@ interface GeminiEmbedResponse {
 async function callGeminiGenerate(
   prompt: string,
   systemInstruction: string,
-  options: { responseMimeType?: string; temperature?: number },
+  options: { responseMimeType?: string } = {},
 ): Promise<string> {
   const apiKey = getGeminiApiKey();
   const url =
@@ -59,12 +59,13 @@ async function callGeminiGenerate(
         parts: [{ text: prompt }],
       },
     ],
-    generationConfig: {
-      temperature: options.temperature ?? 0.3,
-      ...(options.responseMimeType
-        ? { responseMimeType: options.responseMimeType }
-        : {}),
-    },
+    ...(options.responseMimeType
+      ? {
+        generationConfig: {
+          responseMimeType: options.responseMimeType,
+        },
+      }
+      : {}),
   };
 
   const response = await fetch(url, {
@@ -97,7 +98,7 @@ async function callGeminiGenerate(
 }
 
 /**
- * Generates strict JSON from Gemini (`gemini-2.5-flash`) using
+ * Generates strict JSON from Gemini (`gemini-3.5-flash-lite`) using
  * `responseMimeType: "application/json"`.
  */
 export async function generateJson<T>(
@@ -106,7 +107,6 @@ export async function generateJson<T>(
 ): Promise<T> {
   const raw = await callGeminiGenerate(prompt, systemInstruction, {
     responseMimeType: "application/json",
-    temperature: 0.25,
   });
 
   const cleaned = raw
@@ -127,19 +127,17 @@ export async function generateJson<T>(
 }
 
 /**
- * Generates plain text from Gemini (`gemini-2.5-flash`).
+ * Generates plain text from Gemini (`gemini-3.5-flash-lite`).
  */
 export async function generateText(
   prompt: string,
   systemInstruction: string,
 ): Promise<string> {
-  return await callGeminiGenerate(prompt, systemInstruction, {
-    temperature: 0.4,
-  });
+  return await callGeminiGenerate(prompt, systemInstruction);
 }
 
 /**
- * Generates a 768-dimension embedding vector via `text-embedding-004`,
+ * Generates a 768-dimension embedding vector via `gemini-embedding-001`,
  * matching `vector(768)` in `supabase/migrations/001_init.sql`.
  */
 export async function embedText(text: string): Promise<number[]> {
